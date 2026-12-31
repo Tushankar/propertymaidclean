@@ -6,7 +6,7 @@ import { BOOKING_TONE, estimateLabel } from "./AdminOpsTabs";
 import { Badge, Drawer, Empty, PageHead, Panel, ViewDetails, openOnArrival } from "./kit";
 import { DEMO } from "@/lib/demo/flag";
 import { SAMPLE_CHATS, type Chat } from "@/lib/demo/sample-data";
-import { useTraffic } from "./Traffic";
+import { pageName, useTraffic } from "./Traffic";
 import { BarList, ChartData, ColumnChart, PRIMARY, lastWeeks, shortDate as dayMonth, weeksAgo } from "./viz";
 
 const WEEKS = 8;
@@ -247,7 +247,7 @@ export function Dashboard({ go }: { go: (tab: "bookings" | "enquiries" | "staff"
                 <li><div className="adm-row"><span>Page views</span><span>{traffic.views}</span></div></li>
                 {traffic.pages.slice(0, 3).map((page) => (
                   <li key={page.label}>
-                    <div className="adm-row"><span className="truncate">{page.label}</span><span>{page.views}</span></div>
+                    <div className="adm-row"><span className="truncate">{pageName(page.label)}</span><span>{page.views}</span></div>
                   </li>
                 ))}
               </ul>

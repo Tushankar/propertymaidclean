@@ -25,6 +25,9 @@ export function useTraffic(): Traffic | "error" | null {
 
 const shortDay = (day: string) => shortDate(new Date(`${day}T12:00:00`));
 
+/** The home page reads as a word; "/" on its own says little. */
+export const pageName = (path: string) => (path === "/" ? "Home" : path);
+
 const METRICS = [
   { id: "visitors", label: "Visitors" },
   { id: "views", label: "Page views" },
@@ -113,7 +116,7 @@ export function TrafficPanels({ traffic }: { traffic: Traffic | "error" | null }
       <VisitorChart traffic={traffic} />
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
         <Panel title="Top pages" actions={<span className="viz-period">Last 30 days</span>}>
-          <BarList head={["Page", "Views"]} rows={traffic.pages.map((p) => ({ label: p.label, value: p.views }))} />
+          <BarList head={["Page", "Views"]} rows={traffic.pages.map((p) => ({ label: pageName(p.label), value: p.views }))} />
         </Panel>
         <Panel title="Sources" actions={<span className="viz-period">Last 30 days</span>}>
           {traffic.referrers.length ? (
