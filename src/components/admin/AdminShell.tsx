@@ -26,7 +26,7 @@ import {
 } from "lucide-react";
 import { useCms } from "../CmsProvider";
 import { BrandLogo } from "../BrandLogo";
-import { signInAdminStub, signOutAdminStub } from "@/lib/api-stubs";
+import { signInAdminStub, signOutAdminStub } from "@/lib/browser-utils";
 import { toast } from "@/lib/toast";
 import {
   AdminBookingsTab,

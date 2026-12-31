@@ -5,7 +5,7 @@ import { BarChart3, Check, Copy, Download, Globe, Info, Sparkles } from "lucide-
 import { useCms } from "../CmsProvider";
 import type { SeoPageConfig } from "@/data/cms-schema";
 import { SITE } from "@/data/site";
-import { downloadTextFile } from "@/lib/api-stubs";
+import { downloadTextFile } from "@/lib/browser-utils";
 import { buildSitemap } from "@/lib/content/sitemap";
 import { buildOrganizationNode } from "@/lib/seo";
 import { toast } from "@/lib/toast";

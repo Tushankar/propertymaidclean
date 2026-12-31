@@ -8,7 +8,7 @@ import {
   type ContactFormValues,
   type StubSubmissionResult,
 } from "@/lib/form-handlers";
-import { createId, submitEnquiryStub } from "@/lib/api-stubs";
+import { createId, submitEnquiryStub } from "@/lib/browser-utils";
 import { useCms } from "./CmsProvider";
 import { useSite } from "./Site";
 import { toast } from "@/lib/toast";

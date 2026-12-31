@@ -1,149 +1,83 @@
 "use client";
 
+/**
+ * Content for every screen.
+ * Public pages: the built-in content plus the changes the server sent with the page.
+ * Admin: the full data from the server; each change is saved back through a short queue.
+ */
 import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
+  useRef,
+  useState,
   useSyncExternalStore,
   type ReactNode,
 } from "react";
-import {
-  DEFAULT_CMS_DATA,
-  type AboutContentModel,
-  type AiVisibilityConfig,
-  type CmsData,
-  type ContactPagesContentModel,
-  type FaqItemModel,
-  type HomeContentModel,
-  type MediaAssetItem,
-  type SeoPageConfig,
-  type SiteSettingsModel,
+import { usePathname } from "next/navigation";
+import type {
+  AboutContentModel,
+  AiVisibilityConfig,
+  CmsData,
+  ContactPagesContentModel,
+  FaqItemModel,
+  HomeContentModel,
+  MediaAssetItem,
+  SeoPageConfig,
+  SiteSettingsModel,
 } from "@/data/cms-schema";
 import type { ServiceItem } from "@/data/services";
 import type { CountyLocation, TownLocation } from "@/data/locations";
 import { COMPANION_BLOG_ARTICLES, type BlogPost } from "@/data/blog";
 import type { GoogleReview } from "@/data/reviews";
-import type {
-  BookingRecord,
-  CleanerProfile,
-  EnquiryRecord,
-  StaffApplication,
-} from "@/data/professionals";
-import { createId, type AdminSession } from "@/lib/api-stubs";
+import type { BookingRecord, CleanerProfile, EnquiryRecord } from "@/data/professionals";
+import {
+  deleteRecordAction,
+  loadAdminAction,
+  resetContentAction,
+  saveContentAction,
+  saveRecordAction,
+  signInAction,
+  signOutAction,
+  type AdminSnapshot,
+} from "@/app/actions/admin";
+import { createId } from "@/lib/browser-utils";
+import { CONTENT_KEYS, RECORD_KINDS, mergeContent, type ContentKey, type Overrides } from "@/lib/content/merge";
+import { createSaveQueue } from "@/lib/save-queue";
+import { toast } from "@/lib/toast";
 import {
   applyEdit,
   isCanvas,
   parseDraft,
   readDraftRaw,
   rebaseDraft,
+  same,
   subscribeDraft,
   writeDraftRaw,
   type DraftData,
 } from "@/lib/cms/draft";
 
-const STORAGE_KEY = "pmc_cms_store_v1";
-const SESSION_KEY = "pmc_admin_session_stub_v1";
-const STORE_EVENT = "pmc-cms-store-updated";
-const SESSION_EVENT = "pmc-admin-session-updated";
-
-let cachedRaw: string | null = null;
-let cachedData: CmsData = DEFAULT_CMS_DATA;
-
-let cachedSessionRaw: string | null = null;
-let cachedSession: AdminSession | null = null;
-
-function subscribeStore(cb: () => void) {
-  window.addEventListener("storage", cb);
-  window.addEventListener(STORE_EVENT, cb);
-  return () => {
-    window.removeEventListener("storage", cb);
-    window.removeEventListener(STORE_EVENT, cb);
-  };
-}
-
-function mergeSeoPages(stored: SeoPageConfig[] | undefined): SeoPageConfig[] {
-  if (!stored) return DEFAULT_CMS_DATA.seoPages;
-  const ids = new Set(stored.map((p) => p.id));
-  return [...stored, ...DEFAULT_CMS_DATA.seoPages.filter((p) => !ids.has(p.id))];
-}
-
-function getStoreSnapshot(): CmsData {
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return DEFAULT_CMS_DATA;
-    if (raw === cachedRaw) return cachedData;
-    const parsed = JSON.parse(raw) as Partial<CmsData>;
-    cachedRaw = raw;
-    cachedData = {
-      ...DEFAULT_CMS_DATA,
-      ...parsed,
-      site: { ...DEFAULT_CMS_DATA.site, ...(parsed.site ?? {}) },
-      home: { ...DEFAULT_CMS_DATA.home, ...(parsed.home ?? {}) },
-      about: { ...DEFAULT_CMS_DATA.about, ...(parsed.about ?? {}) },
-      contactPages: {
-        ...DEFAULT_CMS_DATA.contactPages,
-        ...(parsed.contactPages ?? {}),
-      },
-      aiVisibility: {
-        ...DEFAULT_CMS_DATA.aiVisibility,
-        ...(parsed.aiVisibility ?? {}),
-      },
-      seoPages: mergeSeoPages(parsed.seoPages),
-    };
-    return cachedData;
-  } catch {
-    return DEFAULT_CMS_DATA;
-  }
-}
-
-function getServerStoreSnapshot(): CmsData {
-  return DEFAULT_CMS_DATA;
-}
-
-function persistCms(next: CmsData): boolean {
-  const stamped: CmsData = { ...next, updatedAt: new Date().toISOString() };
-  try {
-    const raw = JSON.stringify(stamped);
-    window.localStorage.setItem(STORAGE_KEY, raw);
-    cachedRaw = raw;
-    cachedData = stamped;
-    window.dispatchEvent(new Event(STORE_EVENT));
-    return true;
-  } catch (err) {
-    console.warn("Could not persist CMS store to localStorage:", err);
-    return false;
-  }
-}
-
-function subscribeSession(cb: () => void) {
-  window.addEventListener("storage", cb);
-  window.addEventListener(SESSION_EVENT, cb);
-  return () => {
-    window.removeEventListener("storage", cb);
-    window.removeEventListener(SESSION_EVENT, cb);
-  };
-}
-
-function getSessionSnapshot(): AdminSession | null {
-  try {
-    const raw = window.localStorage.getItem(SESSION_KEY);
-    if (!raw) return null;
-    if (raw === cachedSessionRaw) return cachedSession;
-    cachedSessionRaw = raw;
-    cachedSession = JSON.parse(raw) as AdminSession;
-    return cachedSession;
-  } catch {
-    return null;
-  }
-}
-
-function getServerSessionSnapshot(): AdminSession | null {
-  return null;
-}
+/** Tells the page preview inside the website editor to fetch what was just saved. */
+const SAVED_KEY = "pmc_cms_saved_at";
 
 const noDraft = () => null;
 const noSubscribe = () => () => {};
+
+interface Admin {
+  email: string;
+  data: CmsData;
+  versions: Record<string, number>;
+}
+
+function fromSnapshot(snapshot: AdminSnapshot): Admin {
+  return {
+    email: snapshot.email,
+    versions: snapshot.versions,
+    data: { ...mergeContent(snapshot.overrides), ...snapshot.records },
+  };
+}
 
 interface CmsContextValue {
   /** What this document shows: the published site, plus the draft inside the editor preview. */
@@ -154,11 +88,14 @@ interface CmsContextValue {
   draftRaw: string | null;
   /** Save one field to the draft. False when the browser has no room left. */
   editDraft: (path: string, value: unknown) => boolean;
-  /** False, with the draft kept, when the browser has no room left. */
-  publishDraft: () => boolean;
+  /** False, with the draft kept, when the server did not accept it. */
+  publishDraft: () => Promise<boolean>;
   replaceDraft: (raw: string | null) => void;
-  adminSession: AdminSession | null;
-  setAdminSession: (session: AdminSession | null) => void;
+  adminSession: { email: string } | null;
+  adminStatus: "loading" | "signedOut" | "signedIn";
+  /** Returns an error message, or null once signed in. */
+  signIn: (email: string, password: string) => Promise<string | null>;
+  signOut: () => Promise<void>;
   updateSite: (patch: Partial<SiteSettingsModel>) => void;
   updateHome: (patch: Partial<HomeContentModel>) => void;
   updateAbout: (patch: Partial<AboutContentModel>) => void;
@@ -180,7 +117,6 @@ interface CmsContextValue {
   deleteFaq: (id: string) => void;
   upsertCleaner: (cleaner: CleanerProfile) => void;
   deleteCleaner: (id: string) => void;
-  addBooking: (booking: BookingRecord) => void;
   updateBooking: (
     id: string,
     patch: Partial<
@@ -191,68 +127,199 @@ interface CmsContextValue {
     >
   ) => void;
   deleteBooking: (id: string) => void;
-  addEnquiry: (enquiry: EnquiryRecord) => void;
   updateEnquiry: (
     id: string,
     patch: Partial<Pick<EnquiryRecord, "status" | "adminNote">>
   ) => void;
   deleteEnquiry: (id: string) => void;
-  addStaffApplication: (application: StaffApplication) => void;
   approveStaffApplication: (id: string, reviewNote?: string) => void;
   rejectStaffApplication: (id: string, reviewNote?: string) => void;
   deleteStaffApplication: (id: string) => void;
   addMediaItem: (item: MediaAssetItem) => void;
   deleteMediaItem: (id: string) => void;
   importDataJson: (rawJson: string) => { ok: boolean; error?: string };
-  resetAllData: () => void;
+  resetAllData: () => Promise<void>;
 }
 
 const CmsContext = createContext<CmsContextValue | null>(null);
 
-export function CmsProvider({ children }: { children: ReactNode }) {
-  const published = useSyncExternalStore(
-    subscribeStore,
-    getStoreSnapshot,
-    getServerStoreSnapshot
-  );
+export function CmsProvider({ initial, children }: { initial: Overrides; children: ReactNode }) {
+  const pathname = usePathname();
   const draftRaw = useSyncExternalStore(subscribeDraft, readDraftRaw, noDraft);
   const inCanvas = useSyncExternalStore(noSubscribe, isCanvas, () => false);
+  const needsAdmin = pathname.startsWith("/admin") || inCanvas;
+
+  const [admin, setAdmin] = useState<Admin | null>(null);
+  const [checked, setChecked] = useState(false);
+  // The ref is current immediately, so several changes in one click build on each other.
+  const store = useRef<Admin | null>(null);
+  const [queue] = useState(createSaveQueue);
+
+  const apply = useCallback((next: Admin | null) => {
+    store.current = next;
+    setAdmin(next);
+  }, []);
+
+  const reload = useCallback(async () => {
+    try {
+      const snapshot = await loadAdminAction();
+      apply(snapshot ? fromSnapshot(snapshot) : null);
+    } catch {
+      toast.error("Could not reach the server.");
+    }
+    setChecked(true);
+  }, [apply]);
+
+  useEffect(() => {
+    if (!needsAdmin) return;
+    // Fetch on arrival, when the tab is returned to and every minute, so new enquiries appear.
+    const refresh = () => {
+      if (queue.idle()) void reload();
+    };
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === SAVED_KEY) refresh();
+    };
+    const warn = (event: BeforeUnloadEvent) => {
+      if (!queue.idle()) event.preventDefault();
+    };
+    const first = window.setTimeout(refresh, 0);
+    const timer = window.setInterval(refresh, 60_000);
+    window.addEventListener("focus", refresh);
+    window.addEventListener("storage", onStorage);
+    window.addEventListener("beforeunload", warn);
+    return () => {
+      window.clearTimeout(first);
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener("storage", onStorage);
+      window.removeEventListener("beforeunload", warn);
+    };
+  }, [needsAdmin, queue, reload]);
+
+  const publicData = useMemo(() => mergeContent(initial), [initial]);
+  const published = needsAdmin && admin ? admin.data : publicData;
   const draft = useMemo(() => parseDraft(draftRaw), [draftRaw]);
   const data = useMemo(
     () => (inCanvas ? { ...published, ...draft } : published),
     [inCanvas, published, draft]
   );
-  const adminSession = useSyncExternalStore(
-    subscribeSession,
-    getSessionSnapshot,
-    getServerSessionSnapshot
+
+  const failed = useCallback(
+    async (message: string) => {
+      toast.error(message);
+      await reload();
+    },
+    [reload]
   );
 
-  const setAdminSession = useCallback((session: AdminSession | null) => {
-    try {
-      if (session) {
-        const raw = JSON.stringify(session);
-        window.localStorage.setItem(SESSION_KEY, raw);
-        cachedSessionRaw = raw;
-        cachedSession = session;
-      } else {
-        window.localStorage.removeItem(SESSION_KEY);
-        cachedSessionRaw = null;
-        cachedSession = null;
-      }
-      window.dispatchEvent(new Event(SESSION_EVENT));
-    } catch {
-      // Ignore storage errors
-    }
-  }, []);
+  const saveContent = useCallback(
+    (key: ContentKey) =>
+      queue.push(`content:${key}`, async () => {
+        const current = store.current;
+        if (!current) return false;
+        const value = current.data[key];
+        const result = await saveContentAction(key, value, current.versions[key] ?? 0).catch(() => null);
+        if (!result?.ok) {
+          await failed(result?.error ?? "Your change was not saved. Check the connection and sign in again.");
+          return false;
+        }
+        const latest = store.current;
+        if (latest) {
+          // Uploaded photos come back as short URLs. Keep newer typing if there is any.
+          const stored = latest.data[key] === value ? { [key]: result.value } : {};
+          apply({
+            ...latest,
+            versions: { ...latest.versions, [key]: result.version },
+            data: { ...latest.data, ...stored },
+          });
+        }
+        window.localStorage.setItem(SAVED_KEY, String(Date.now()));
+        return true;
+      }),
+    [apply, failed, queue]
+  );
 
-  const update = useCallback((fn: (current: CmsData) => CmsData) => {
-    const current = getStoreSnapshot();
-    const next = fn(current);
-    if (!persistCms(next)) return;
-    const raw = readDraftRaw();
-    if (raw) writeDraftRaw(JSON.stringify(rebaseDraft(parseDraft(raw), current, next)));
-  }, []);
+  /** Queue whatever differs between two versions of the data. */
+  const persist = useCallback(
+    (before: CmsData, after: CmsData) => {
+      for (const key of CONTENT_KEYS) {
+        if (before[key] !== after[key]) saveContent(key);
+      }
+      for (const kind of RECORD_KINDS) {
+        if (before[kind] === after[kind]) continue;
+        const old = new Map<string, unknown>(before[kind].map((r) => [r.id, r]));
+        for (const record of after[kind]) {
+          if (old.get(record.id) !== record) {
+            queue.push(`${kind}:${record.id}`, async () => {
+              const result = await saveRecordAction(kind, record).catch(() => null);
+              if (result && !result.error) return true;
+              await failed(result?.error ?? "Your change was not saved. Check the connection and sign in again.");
+              return false;
+            });
+          }
+          old.delete(record.id);
+        }
+        for (const id of old.keys()) {
+          queue.push(`${kind}:${id}`, async () => {
+            try {
+              await deleteRecordAction(kind, id);
+              return true;
+            } catch {
+              await failed("That record was not deleted. Check the connection and sign in again.");
+              return false;
+            }
+          });
+        }
+      }
+    },
+    [failed, queue, saveContent]
+  );
+
+  const commit = useCallback(
+    (fn: (current: CmsData) => CmsData) => {
+      const current = store.current;
+      if (!current) return;
+      const next = fn(current.data);
+      apply({ ...current, data: next });
+      persist(current.data, next);
+    },
+    [apply, persist]
+  );
+
+  const update = useCallback(
+    (fn: (current: CmsData) => CmsData) => {
+      const before = store.current?.data;
+      if (!before) return;
+      commit(fn);
+      const raw = readDraftRaw();
+      if (raw) writeDraftRaw(JSON.stringify(rebaseDraft(parseDraft(raw), before, store.current!.data)));
+    },
+    [commit]
+  );
+
+  const signIn = useCallback(
+    async (email: string, password: string) => {
+      try {
+        const { error } = await signInAction(email, password);
+        if (error) return error;
+        await reload();
+        return null;
+      } catch {
+        return "Could not reach the server. Please try again.";
+      }
+    },
+    [reload]
+  );
+
+  const signOut = useCallback(async () => {
+    await queue.flush();
+    await signOutAction();
+    writeDraftRaw(null);
+    apply(null);
+  }, [apply, queue]);
+
+  const adminStatus = admin ? "signedIn" : checked ? "signedOut" : "loading";
+  const adminEmail = admin?.email;
 
   const value = useMemo<CmsContextValue>(
     () => ({
@@ -261,20 +328,22 @@ export function CmsProvider({ children }: { children: ReactNode }) {
       draft,
       draftRaw,
       editDraft: (path, value) =>
-        writeDraftRaw(
-          JSON.stringify(applyEdit(getStoreSnapshot(), parseDraft(readDraftRaw()), path, value))
-        ),
-      publishDraft: () => {
-        const raw = readDraftRaw();
-        // Freed first, so the two copies of an uploaded photo never need room at once.
-        writeDraftRaw(null);
-        if (persistCms({ ...getStoreSnapshot(), ...parseDraft(raw) })) return true;
-        writeDraftRaw(raw);
-        return false;
+        writeDraftRaw(JSON.stringify(applyEdit(published, parseDraft(readDraftRaw()), path, value))),
+      publishDraft: async () => {
+        const current = store.current;
+        if (!current) return false;
+        const changes = parseDraft(readDraftRaw());
+        commit((c) => ({ ...c, ...changes }));
+        if (!(await queue.flush())) return false;
+        // Keep anything typed while the save was on its way.
+        if (same(parseDraft(readDraftRaw()), changes)) writeDraftRaw(null);
+        return true;
       },
       replaceDraft: writeDraftRaw,
-      adminSession,
-      setAdminSession,
+      adminSession: adminEmail ? { email: adminEmail } : null,
+      adminStatus,
+      signIn,
+      signOut,
       updateSite: (patch) =>
         update((c) => ({ ...c, site: { ...c.site, ...patch } })),
       updateHome: (patch) =>
@@ -347,7 +416,8 @@ export function CmsProvider({ children }: { children: ReactNode }) {
           blogPosts: c.blogPosts.filter((p) => p.slug !== slug),
         })),
       migrateGrandRankerPosts: (slugs) => {
-        const current = getStoreSnapshot();
+        const current = store.current?.data;
+        if (!current) return 0;
         const existingSlugs = new Set(current.blogPosts.map((p) => p.slug));
         const candidates = COMPANION_BLOG_ARTICLES.filter((item) => {
           if (slugs && !slugs.includes(item.slug)) return false;
@@ -376,7 +446,7 @@ export function CmsProvider({ children }: { children: ReactNode }) {
           content: `## Migration Draft — Review Before Publishing\n\nOriginal live article URL: [${item.url}](${item.url})\n\nCopy and paste the full verified article text from the companion GrandRanker blog here, select a featured image, verify SEO title/description, then toggle **Published** to go live on the main website.`,
         }));
 
-        persistCms({ ...current, blogPosts: [...current.blogPosts, ...imported] });
+        update((c) => ({ ...c, blogPosts: [...c.blogPosts, ...imported] }));
         return imported.length;
       },
       upsertReview: (review) =>
@@ -421,8 +491,6 @@ export function CmsProvider({ children }: { children: ReactNode }) {
           ...c,
           cleaners: c.cleaners.filter((x) => x.id !== id),
         })),
-      addBooking: (booking) =>
-        update((c) => ({ ...c, bookings: [booking, ...c.bookings] })),
       updateBooking: (id, patch) =>
         update((c) => ({
           ...c,
@@ -433,8 +501,6 @@ export function CmsProvider({ children }: { children: ReactNode }) {
           ...c,
           bookings: c.bookings.filter((b) => b.id !== id),
         })),
-      addEnquiry: (enquiry) =>
-        update((c) => ({ ...c, enquiries: [enquiry, ...c.enquiries] })),
       updateEnquiry: (id, patch) =>
         update((c) => ({
           ...c,
@@ -444,11 +510,6 @@ export function CmsProvider({ children }: { children: ReactNode }) {
         update((c) => ({
           ...c,
           enquiries: c.enquiries.filter((e) => e.id !== id),
-        })),
-      addStaffApplication: (application) =>
-        update((c) => ({
-          ...c,
-          staffApplications: [application, ...c.staffApplications],
         })),
       approveStaffApplication: (id, reviewNote) =>
         update((c) => {
@@ -519,26 +580,19 @@ export function CmsProvider({ children }: { children: ReactNode }) {
           ...c,
           mediaLibrary: c.mediaLibrary.filter((m) => m.id !== id),
         })),
+      // A backup restores website content only. Customer records are never overwritten.
       importDataJson: (rawJson) => {
         try {
           const parsed = JSON.parse(rawJson) as Partial<CmsData>;
-          if (!parsed || typeof parsed !== "object" || !parsed.services) {
-            return { ok: false, error: "Invalid CMS JSON export file." };
+          if (!parsed || typeof parsed !== "object" || !Array.isArray(parsed.services)) {
+            return { ok: false, error: "That is not a content backup file." };
           }
-          persistCms({
-            ...DEFAULT_CMS_DATA,
-            ...parsed,
-            site: { ...DEFAULT_CMS_DATA.site, ...(parsed.site ?? {}) },
-            home: { ...DEFAULT_CMS_DATA.home, ...(parsed.home ?? {}) },
-            about: { ...DEFAULT_CMS_DATA.about, ...(parsed.about ?? {}) },
-            contactPages: {
-              ...DEFAULT_CMS_DATA.contactPages,
-              ...(parsed.contactPages ?? {}),
-            },
-            aiVisibility: {
-              ...DEFAULT_CMS_DATA.aiVisibility,
-              ...(parsed.aiVisibility ?? {}),
-            },
+          update((c) => {
+            const next: Record<string, unknown> = { ...c };
+            for (const key of CONTENT_KEYS) {
+              if (parsed[key] !== undefined && !same(parsed[key], c[key])) next[key] = parsed[key];
+            }
+            return next as unknown as CmsData;
           });
           writeDraftRaw(null);
           return { ok: true };
@@ -549,19 +603,14 @@ export function CmsProvider({ children }: { children: ReactNode }) {
           };
         }
       },
-      resetAllData: () => {
-        try {
-          window.localStorage.removeItem(STORAGE_KEY);
-          writeDraftRaw(null);
-          cachedRaw = null;
-          cachedData = DEFAULT_CMS_DATA;
-          window.dispatchEvent(new Event(STORE_EVENT));
-        } catch {
-          // Ignore
-        }
+      resetAllData: async () => {
+        await queue.flush();
+        await resetContentAction();
+        writeDraftRaw(null);
+        await reload();
       },
     }),
-    [adminSession, data, draft, draftRaw, published, setAdminSession, update]
+    [adminEmail, adminStatus, commit, data, draft, draftRaw, published, queue, reload, signIn, signOut, update]
   );
 
   return <CmsContext.Provider value={value}>{children}</CmsContext.Provider>;

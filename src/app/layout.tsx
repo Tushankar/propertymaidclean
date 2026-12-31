@@ -10,6 +10,8 @@ import { CookieBanner } from "@/components/CookieBanner";
 import { SITE } from "@/data/site";
 import "./globals.css";
 import { Toaster } from "@/components/Toaster";
+import { PageViewTracker } from "@/components/PageViewTracker";
+import { getPublicOverrides } from "@/lib/content/repository";
 
 const dmSans = DM_Sans({
   subsets: ["latin"],
@@ -58,15 +60,19 @@ export const viewport: Viewport = {
   themeColor: "#c01f6f",
 };
 
-export default function RootLayout({
+/** Saved changes appear at once; this also catches changes made directly in the database. */
+export const revalidate = 300;
+
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const overrides = await getPublicOverrides();
   return (
     <html lang="en-GB" className={`${dmSans.variable} ${inter.variable}`}>
       <body className="min-h-screen flex flex-col bg-background text-foreground font-sans">
-        <CmsProvider>
+        <CmsProvider initial={overrides}>
           <CanvasProvider>
             <SiteChrome
               header={<Header />}
@@ -83,6 +89,7 @@ export default function RootLayout({
               {children}
             </SiteChrome>
             <Toaster />
+            <PageViewTracker />
           </CanvasProvider>
         </CmsProvider>
       </body>

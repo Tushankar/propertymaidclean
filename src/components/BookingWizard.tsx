@@ -41,7 +41,7 @@ import {
   BOOKING_TIME_SLOTS,
   type BookingRecord,
 } from "@/data/professionals";
-import { createId, submitBookingStub } from "@/lib/api-stubs";
+import { createId, submitBookingStub } from "@/lib/browser-utils";
 import { buildWhatsAppUrl } from "@/data/site";
 import { useSite } from "./Site";
 import { toast } from "@/lib/toast";

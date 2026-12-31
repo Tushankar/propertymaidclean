@@ -13,6 +13,14 @@ const COUNTIES = [
 ] as const;
 
 const nextConfig: NextConfig = {
+  experimental: {
+    // Admin saves can carry uploaded photos.
+    serverActions: { bodySizeLimit: "4mb" },
+  },
+  // Towns added in the admin get /cleaning-<slug>, served by app/area/[slug].
+  async rewrites() {
+    return [{ source: "/cleaning-:slug", destination: "/area/:slug" }];
+  },
   images: {
     formats: ["image/avif", "image/webp"],
     remotePatterns: [

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useCms } from "../CmsProvider";
 import { BOOKING_TONE, estimateLabel } from "./AdminOpsTabs";
 import { Badge, Drawer, Empty, PageHead, Panel, ViewDetails, openOnArrival } from "./kit";
@@ -77,6 +77,28 @@ function Bars({ rows }: { rows: { label: string; count: number }[] }) {
   );
 }
 
+/** A dashboard column that stays in view while the taller column beside it scrolls. */
+function StickyColumn({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const column = ref.current;
+    const scroller = column?.closest<HTMLElement>(".adm-body");
+    if (!column || !scroller) return;
+    // A column taller than the window scrolls to its end first, then stays there.
+    const observer = new ResizeObserver(() => {
+      column.style.top = `${Math.min(16, scroller.clientHeight - column.offsetHeight - 16)}px`;
+    });
+    observer.observe(column);
+    observer.observe(scroller);
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <div ref={ref} className="adm-stack adm-column">
+      {children}
+    </div>
+  );
+}
+
 export function Dashboard({ go }: { go: (tab: "bookings" | "enquiries" | "staff" | "cleaners") => void }) {
   const { data } = useCms();
   const sample = useSampleData();
@@ -100,15 +122,16 @@ export function Dashboard({ go }: { go: (tab: "bookings" | "enquiries" | "staff"
   );
   const value = booked.reduce((sum, b) => sum + (b.estimateAmountGbp ?? 0), 0);
 
+  // Services with no bookings yet are listed too, at zero.
   const byService = Array.from(
     data.bookings.reduce(
       (map, b) => map.set(b.serviceTitle, (map.get(b.serviceTitle) ?? 0) + 1),
-      new Map<string, number>()
+      new Map<string, number>(data.services.map((s) => [s.title, 0]))
     ),
     ([label, count]) => ({ label, count })
   )
     .sort((a, b) => b.count - a.count)
-    .slice(0, 6);
+    .slice(0, 8);
 
   const byStatus = (["new", "quoted", "confirmed", "assigned", "completed", "cancelled"] as const).map(
     (status) => ({ status, count: data.bookings.filter((b) => b.status === status).length })
@@ -118,6 +141,12 @@ export function Dashboard({ go }: { go: (tab: "bookings" | "enquiries" | "staff"
   const pending = data.staffApplications.filter((a) => a.status === "pending").length;
   const recent = [...data.bookings].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 6);
   const chats = sample.loaded ? SAMPLE_CHATS : [];
+  const today = new Date(now).toISOString().slice(0, 10);
+  const upcoming = data.bookings
+    .filter((b) => b.preferredDate >= today && b.status !== "cancelled" && b.status !== "completed")
+    .sort((a, b) => a.preferredDate.localeCompare(b.preferredDate))
+    .slice(0, 5);
+  const enquiries = [...data.enquiries].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 5);
 
   const stats = [
     { label: "Bookings this week", value: thisWeek, note: `${lastWeek} the week before`, tab: "bookings" },
@@ -153,17 +182,11 @@ export function Dashboard({ go }: { go: (tab: "bookings" | "enquiries" | "staff"
         ))}
       </div>
 
-      <div className="adm-stack">
-        <div className="adm-grid adm-grid--main">
+      <div className="adm-grid adm-grid--main">
+        <StickyColumn>
           <Panel title="Bookings per week">
             {data.bookings.length ? <WeekChart weeks={weeks} /> : <Empty title="No bookings yet" text="The chart fills in as bookings arrive." />}
           </Panel>
-          <Panel title="Bookings by service">
-            {byService.length ? <Bars rows={byService} /> : <Empty title="Nothing to compare yet" text="Services appear once booked." />}
-          </Panel>
-        </div>
-
-        <div className="adm-grid adm-grid--main">
           <Panel
             title="Recent bookings"
             flush
@@ -199,45 +222,105 @@ export function Dashboard({ go }: { go: (tab: "bookings" | "enquiries" | "staff"
               </div>
             )}
           </Panel>
-
-          <div className="adm-stack">
-            <Panel title="Recent chats" flush>
-              {chats.length === 0 ? (
-                <Empty title="Chat is not connected" text="Customer conversations appear here once a chat service is connected." />
-              ) : (
-                <ul className="adm-rows">
-                  {chats.map((item) => (
-                    <li key={item.id}>
-                      <button type="button" className="adm-chat" onClick={() => setChat(item)}>
-                        <span className="adm-avatar" aria-hidden="true">{initials(item.name)}</span>
-                        <span className="min-w-0 flex-1">
-                          <span className="adm-cell-title">{item.name}</span>
-                          <span className="adm-cell-sub truncate">{item.messages[item.messages.length - 1].text}</span>
-                        </span>
-                        <span className="flex flex-col items-end gap-1">
-                          <span className="adm-cell-sub">{item.time}</span>
-                          {item.unread > 0 && <span className="adm-nav-count">{item.unread}</span>}
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </Panel>
-            <Panel title="Bookings by status" flush>
+          <Panel title="Upcoming jobs" flush>
+            {upcoming.length === 0 ? (
+              <Empty title="Nothing scheduled" text="Jobs with a date from today onwards appear here." />
+            ) : (
               <ul className="adm-rows">
-                {byStatus.map((row) => (
-                  <li key={row.status}>
-                    <button type="button" className="adm-row" onClick={() => go("bookings")}>
-                      <Badge tone={BOOKING_TONE[row.status]}>{row.status}</Badge>
-                      <span>{row.count}</span>
+                {upcoming.map((b) => (
+                  <li key={b.id}>
+                    <button
+                      type="button"
+                      className="adm-chat"
+                      onClick={() => {
+                        openOnArrival(b.id);
+                        go("bookings");
+                      }}
+                    >
+                      <span className="min-w-0 flex-1">
+                        <span className="adm-cell-title">{b.customerName}</span>
+                        <span className="adm-cell-sub truncate">{b.serviceTitle}, {b.areaName}</span>
+                      </span>
+                      <span className="adm-cell-sub">{shortDate(new Date(b.preferredDate).getTime())}</span>
                     </button>
                   </li>
                 ))}
               </ul>
-            </Panel>
-          </div>
-        </div>
+            )}
+          </Panel>
+          <Panel
+            title="Latest enquiries"
+            flush
+            actions={<button type="button" className="adm-btn" onClick={() => go("enquiries")}>All enquiries</button>}
+          >
+            {enquiries.length === 0 ? (
+              <Empty title="No enquiries yet" text="Messages from the contact and quote forms appear here." />
+            ) : (
+              <ul className="adm-rows">
+                {enquiries.map((e) => (
+                  <li key={e.id}>
+                    <button
+                      type="button"
+                      className="adm-chat"
+                      onClick={() => {
+                        openOnArrival(e.id);
+                        go("enquiries");
+                      }}
+                    >
+                      <span className="adm-avatar" aria-hidden="true">{initials(e.name)}</span>
+                      <span className="min-w-0 flex-1">
+                        <span className="adm-cell-title">{e.name}</span>
+                        <span className="adm-cell-sub truncate">{e.message}</span>
+                      </span>
+                      <span className="adm-cell-sub">{shortDate(new Date(e.createdAt).getTime())}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Panel>
+        </StickyColumn>
+
+        <StickyColumn>
+          <Panel title="Bookings by service">
+            {byService.length ? <Bars rows={byService} /> : <Empty title="Nothing to compare yet" text="Services appear once booked." />}
+          </Panel>
+          <Panel title="Bookings by status" flush>
+            <ul className="adm-rows">
+              {byStatus.map((row) => (
+                <li key={row.status}>
+                  <button type="button" className="adm-row" onClick={() => go("bookings")}>
+                    <Badge tone={BOOKING_TONE[row.status]}>{row.status}</Badge>
+                    <span>{row.count}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </Panel>
+          <Panel title="Recent chats" flush>
+            {chats.length === 0 ? (
+              <Empty title="Chat is not connected" text="Customer conversations appear here once a chat service is connected." />
+            ) : (
+              <ul className="adm-rows">
+                {chats.map((item) => (
+                  <li key={item.id}>
+                    <button type="button" className="adm-chat" onClick={() => setChat(item)}>
+                      <span className="adm-avatar" aria-hidden="true">{initials(item.name)}</span>
+                      <span className="min-w-0 flex-1">
+                        <span className="adm-cell-title">{item.name}</span>
+                        <span className="adm-cell-sub truncate">{item.messages[item.messages.length - 1].text}</span>
+                      </span>
+                      <span className="flex flex-col items-end gap-1">
+                        <span className="adm-cell-sub">{item.time}</span>
+                        {item.unread > 0 && <span className="adm-nav-count">{item.unread}</span>}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Panel>
+        </StickyColumn>
       </div>
 
       {chat && (

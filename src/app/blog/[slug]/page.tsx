@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { JsonLd } from "@/components/JsonLd";
 import { BlogPostView } from "@/components/views/BlogPostView";
 import { SITE } from "@/data/site";
+import { DEFAULT_CMS_DATA } from "@/data/cms-schema";
 import { getPublicContent } from "@/lib/content/repository";
 import { toSiteConfig } from "@/lib/content/site-config";
 import {
@@ -15,9 +16,9 @@ import {
 
 type Props = { params: Promise<{ slug: string }> };
 
-export async function generateStaticParams() {
-  const { blogPosts } = await getPublicContent();
-  return blogPosts.map((p) => ({ slug: p.slug }));
+// Built-in pages are prepared at build time; ones added in the admin render on first visit.
+export function generateStaticParams() {
+  return DEFAULT_CMS_DATA.blogPosts.map((p) => ({ slug: p.slug }));
 }
 
 async function findPost(params: Props["params"]) {

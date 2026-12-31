@@ -5,7 +5,7 @@ import { useState, type ChangeEvent } from "react";
 import { ArrowDown, ArrowUp, ImagePlus, Plus, Trash2, Upload } from "lucide-react";
 import type { Field, ItemField } from "@/data/editor-pages";
 import type { CmsData } from "@/data/cms-schema";
-import { createId, readImagePreviewCompressed } from "@/lib/api-stubs";
+import { createId, readImagePreviewCompressed } from "@/lib/browser-utils";
 import { getAt } from "@/lib/cms/draft";
 import { toast } from "@/lib/toast";
 import { useCms } from "../../CmsProvider";

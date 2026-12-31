@@ -559,7 +559,7 @@ export const DEFAULT_CMS_DATA: CmsData = {
     llmsTxt: DEFAULT_LLMS_TXT,
     // Measurement ID discovered on live blog.propertiesmaidclean.co.uk
     ga4MeasurementId: "G-302TNP008C",
-    robotsTxt: `User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /preview\n\nSitemap: ${SITE.url}/sitemap.xml`,
+    robotsTxt: `User-agent: *\nAllow: /\nDisallow: /admin\n\nSitemap: ${SITE.url}/sitemap.xml`,
   },
   services: SERVICES.map((s) => ({ ...s, features: [...s.features] })),
   counties: COUNTIES.map((c) => ({

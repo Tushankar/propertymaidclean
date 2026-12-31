@@ -9,7 +9,7 @@ import {
   type QuoteFormValues,
   type StubSubmissionResult,
 } from "@/lib/form-handlers";
-import { createId, submitBookingStub } from "@/lib/api-stubs";
+import { createId, submitBookingStub } from "@/lib/browser-utils";
 import { computeBookingEstimate } from "@/data/cms-schema";
 import { useCms } from "./CmsProvider";
 import { useSite } from "./Site";

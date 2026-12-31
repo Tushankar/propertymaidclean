@@ -6,7 +6,7 @@ import { Plus, Search, UploadCloud, UserCheck } from "lucide-react";
 import { useCms } from "../CmsProvider";
 import { Badge, ConfirmDelete } from "./kit";
 import type { CleanerProfile } from "@/data/professionals";
-import { createId, readImagePreviewCompressed } from "@/lib/api-stubs";
+import { createId, readImagePreviewCompressed } from "@/lib/browser-utils";
 import { toast } from "@/lib/toast";
 import { cleanerSchema, firstError } from "@/lib/content/validation";
 

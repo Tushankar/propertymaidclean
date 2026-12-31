@@ -15,7 +15,7 @@ import {
   createId,
   readImagePreviewCompressed,
   submitStaffApplicationStub,
-} from "@/lib/api-stubs";
+} from "@/lib/browser-utils";
 import { toast } from "@/lib/toast";
 import { SiteLink, SiteValue } from "@/components/Site";
 

@@ -1,6 +1,7 @@
 import { getPublicContent } from "@/lib/content/repository";
 
 export const dynamic = "force-static";
+export const revalidate = 300;
 
 export async function GET() {
   const { aiVisibility } = await getPublicContent();

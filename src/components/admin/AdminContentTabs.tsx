@@ -25,7 +25,7 @@ import {
   createId,
   downloadCmsJson,
   readImagePreviewCompressed,
-} from "@/lib/api-stubs";
+} from "@/lib/browser-utils";
 import { toast } from "@/lib/toast";
 
 function ImagePickerField({
