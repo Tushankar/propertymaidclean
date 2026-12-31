@@ -1,65 +1,26 @@
 /**
- * SERVER CONTENT REPOSITORY: the single place public pages read content from
- * for metadata, JSON-LD, static params, sitemap.xml, robots.txt and llms.txt.
- *
- * Today it returns the bundled defaults. The backend replaces the body of
- * `getPublicContent` with a cached database read (see BACKEND_PLAN.md).
- * Never add customer or staff records to `PublicContent`.
+ * SERVER CONTENT REPOSITORY: the single place public pages read content from.
+ * It is the built-in content in `src/data` plus the owner's saved changes.
+ * Never add customer or applicant records to `PublicContent`.
  */
-import { DEFAULT_CMS_DATA, type CmsData } from "@/data/cms-schema";
+import "server-only";
+import { cache } from "react";
+import type { CmsData } from "@/data/cms-schema";
+import { readContent } from "@/lib/server/content";
+import { skipDatabase } from "@/lib/server/db";
+import { mergeContent, publicOverrides, type ContentKey, type Overrides } from "./merge";
 
-export type PublicContent = Pick<
-  CmsData,
-  | "site"
-  | "home"
-  | "about"
-  | "contactPages"
-  | "copy"
-  | "hiddenSections"
-  | "seoPages"
-  | "aiVisibility"
-  | "services"
-  | "counties"
-  | "towns"
-  | "blogPosts"
-  | "reviews"
-  | "highlights"
-  | "faqs"
->;
+export type PublicContent = Pick<CmsData, Exclude<ContentKey, "mediaLibrary">>;
+
+/** The saved changes a visitor may see. Read once per request. */
+export const getPublicOverrides = cache(async (): Promise<Overrides> => {
+  if (skipDatabase()) return {};
+  return publicOverrides((await readContent()).overrides);
+});
 
 export async function getPublicContent(): Promise<PublicContent> {
-  const {
-    site,
-    home,
-    about,
-    contactPages,
-    copy,
-    hiddenSections,
-    seoPages,
-    aiVisibility,
-    services,
-    counties,
-    towns,
-    blogPosts,
-    reviews,
-    highlights,
-    faqs,
-  } = DEFAULT_CMS_DATA;
+  const data = mergeContent(await getPublicOverrides());
   return {
-    site,
-    home,
-    about,
-    contactPages,
-    copy,
-    hiddenSections,
-    seoPages,
-    aiVisibility,
-    services,
-    counties,
-    towns,
-    blogPosts,
-    reviews,
-    highlights,
-    faqs,
-  };
+    ...publicOverrides(data),
+  } as PublicContent;
 }
