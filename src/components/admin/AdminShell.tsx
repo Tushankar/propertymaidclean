@@ -260,8 +260,8 @@ function Portal({ email }: { email: string }) {
 
 function SignIn() {
   const { signIn } = useCms();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const [email, setEmail] = useState(DEMO ? "owner@propertiesmaidclean.co.uk" : "");
+  const [password, setPassword] = useState(DEMO ? "preview" : "");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [passwordError, setPasswordError] = useState("");
@@ -376,6 +376,12 @@ function SignIn() {
             </button>
           </form>
 
+          {DEMO && (
+            <p className="mt-5 rounded-xl bg-surface-blush px-4 py-3 text-sm text-muted">
+              Preview: the details are filled in for you. Press <strong>Sign in</strong> to look around. The
+              figures are sample data.
+            </p>
+          )}
           <p className="mt-8 text-center">
             <Link href="/" className="text-sm font-semibold text-muted hover:text-primary">
               Back to website

@@ -9,6 +9,7 @@ import { downloadTextFile } from "@/lib/browser-utils";
 import { buildSitemap } from "@/lib/content/sitemap";
 import { buildOrganizationNode } from "@/lib/seo";
 import { toast } from "@/lib/toast";
+import { DEMO } from "@/lib/demo/flag";
 import { ConversionFunnel, LeadsChart } from "./AdminCharts";
 import { TrafficPanels, useTraffic } from "./Traffic";
 
@@ -394,7 +395,9 @@ export function AdminAnalyticsTab() {
       <div>
         <h1 className="adm-title">Analytics &amp; Operational Metrics</h1>
         <p className="adm-sub">
-          Website visitors and the enquiries they sent. Every figure is counted, none are estimated.
+          {DEMO
+            ? "Website visitors and the enquiries they sent. This preview shows sample figures."
+            : "Website visitors and the enquiries they sent. Every figure is counted, none are estimated."}
         </p>
       </div>
 

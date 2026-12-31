@@ -3,7 +3,9 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useCms } from "../CmsProvider";
 import { BOOKING_TONE, estimateLabel } from "./AdminOpsTabs";
-import { Badge, Empty, PageHead, Panel, ViewDetails, openOnArrival } from "./kit";
+import { Badge, Drawer, Empty, PageHead, Panel, ViewDetails, openOnArrival } from "./kit";
+import { DEMO } from "@/lib/demo/flag";
+import { SAMPLE_CHATS, type Chat } from "@/lib/demo/sample-data";
 import { useTraffic } from "./Traffic";
 
 const WEEKS = 8;
@@ -102,6 +104,7 @@ function StickyColumn({ children }: { children: ReactNode }) {
 export function Dashboard({ go }: { go: (tab: "bookings" | "enquiries" | "staff" | "cleaners" | "analytics") => void }) {
   const { data } = useCms();
   const traffic = useTraffic();
+  const [chat, setChat] = useState<Chat | null>(null);
   // Read once, so the figures do not move between renders.
   const [now] = useState(() => Date.now());
 
@@ -158,6 +161,7 @@ export function Dashboard({ go }: { go: (tab: "bookings" | "enquiries" | "staff"
       <PageHead
         title="Dashboard"
         description="Bookings, messages and what needs your attention."
+        actions={DEMO ? <Badge tone="warn">Sample data</Badge> : undefined}
       />
 
       <div className="adm-stats">
@@ -304,8 +308,42 @@ export function Dashboard({ go }: { go: (tab: "bookings" | "enquiries" | "staff"
               </ul>
             )}
           </Panel>
+          {DEMO && (
+            <Panel title="Recent chats" flush>
+              <ul className="adm-rows">
+                {SAMPLE_CHATS.map((item) => (
+                  <li key={item.id}>
+                    <button type="button" className="adm-chat" onClick={() => setChat(item)}>
+                      <span className="adm-avatar" aria-hidden="true">{initials(item.name)}</span>
+                      <span className="min-w-0 flex-1">
+                        <span className="adm-cell-title">{item.name}</span>
+                        <span className="adm-cell-sub truncate">{item.messages[item.messages.length - 1].text}</span>
+                      </span>
+                      <span className="flex flex-col items-end gap-1">
+                        <span className="adm-cell-sub">{item.time}</span>
+                        {item.unread > 0 && <span className="adm-nav-count">{item.unread}</span>}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </Panel>
+          )}
         </StickyColumn>
       </div>
+
+      {chat && (
+        <Drawer title={chat.name} subtitle="Sample conversation. Chat is not part of the site yet." onClose={() => setChat(null)}>
+          <ul className="flex flex-col gap-2.5">
+            {chat.messages.map((message, i) => (
+              <li key={i} className={`adm-bubble ${message.from === "us" ? "is-us" : ""}`}>
+                <span className="sr-only">{message.from === "us" ? "You: " : `${chat.name}: `}</span>
+                {message.text}
+              </li>
+            ))}
+          </ul>
+        </Drawer>
+      )}
 
     </>
   );
