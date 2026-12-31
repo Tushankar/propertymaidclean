@@ -426,8 +426,8 @@
   .viz-figures + .viz-list { margin-top: 4px; }
 
   /* Plain counts, side by side */
-  .viz-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 1px; overflow: hidden; border-radius: 0 0 15px 15px; background: var(--adm-rule); }
-  .viz-facts > div { display: flex; flex-direction: column; justify-content: space-between; gap: 6px; padding: 16px var(--adm-inset); background: #fff; }
+  .viz-facts { display: flex; flex-wrap: wrap; gap: 1px; overflow: hidden; border-radius: 0 0 15px 15px; background: var(--adm-rule); }
+  .viz-facts > div { display: flex; flex: 1 1 150px; flex-direction: column; justify-content: space-between; gap: 6px; padding: 16px var(--adm-inset); background: #fff; }
   .viz-facts dt { font-size: 13px; color: var(--color-muted-light); }
   .viz-facts dd { font-family: var(--font-heading); font-size: 1.25rem; font-weight: 600; }
 
