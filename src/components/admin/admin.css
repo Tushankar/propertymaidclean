@@ -176,7 +176,7 @@
   .adm.is-rail .adm-user { justify-content: center; padding-left: 2px; }
 
   /* Page */
-  .adm-body { flex: 1; min-width: 0; overflow-y: auto; background: var(--adm-canvas); }
+  .adm-body { flex: 1; min-width: 0; overflow: hidden auto; background: var(--adm-canvas); }
   .adm-main { max-width: 1280px; margin-inline: auto; padding: 28px 32px 44px; }
 
   .adm-backdrop { display: none; }
@@ -235,6 +235,21 @@
   .adm-stat strong { font-family: var(--font-heading); font-size: 1.75rem; font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; }
   .adm-stat small { font-size: 12.5px; color: var(--color-muted-light); }
 
+  /* Phones */
+  .adm-switchrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  @media (max-width: 600px) {
+    .adm-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .adm-switchrow { width: 100%; }
+    .adm-switchrow > * { flex: 1 1 100%; }
+    /* Search on its own row, dropdowns in two equal columns. Important: they override inline utility widths. */
+    .adm-filters { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .adm-filters > :first-child, .adm-filters > span, .adm-filters > select:nth-of-type(odd):last-of-type { grid-column: 1 / -1; }
+    .adm-filters > * { min-width: 0 !important; }
+    .adm-filters > select { width: 100% !important; }
+    .adm-drawer-foot > * { flex: 1 1 auto; }
+    .adm-drawer-foot > .adm-actions > * { flex: 1 1 auto; }
+  }
+
   /* Lists */
   .adm-rows > li + li { border-top: 1px solid var(--adm-rule); }
   .adm-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 48px; padding: 8px var(--adm-inset); text-align: left; }
@@ -249,7 +264,10 @@
   .adm-seg { display: inline-flex; max-width: 100%; gap: 2px; padding: 3px; overflow-x: auto; border: 1px solid var(--adm-rule); border-radius: 999px; background: #fff; scrollbar-width: none; }
   .adm-seg-btn { height: 30px; padding: 0 14px; border-radius: 999px; font-size: 13px; font-weight: 600; color: var(--color-muted); white-space: nowrap; }
   /* On phones every filter stays in view */
-  @media (max-width: 600px) { .adm-seg { flex-wrap: wrap; border-radius: 18px; } }
+  @media (max-width: 600px) {
+    .adm-seg { display: grid; width: 100%; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); overflow: visible; border-radius: 14px; }
+    .adm-seg-btn { height: 36px; border-radius: 10px; }
+  }
   .adm-seg-btn:hover { color: var(--color-primary); }
   .adm-seg-btn[aria-pressed="true"] { background: var(--color-surface-blush); color: var(--color-primary); }
 
@@ -271,7 +289,8 @@
   .adm-table-wrap { container-type: inline-size; }
   .adm-table td.adm-cell-action { width: 1%; text-align: right; white-space: nowrap; }
   .adm-table td:first-child > .adm-cell-title { white-space: nowrap; }
-  .adm-table--stack-sm :is(th, td):not(:first-child, :last-child) { padding-inline: 6px; }
+  /* Tighter columns only while it is still a table; stacked rows all start at the same edge */
+  @container (min-width: 561px) { .adm-table--stack-sm :is(th, td):not(:first-child, :last-child) { padding-inline: 6px; } }
   .adm-table--stack-sm .adm-btn { padding-inline: 12px; }
   /* Small plain tables on very narrow phones */
   @container (max-width: 360px) {
@@ -369,6 +388,8 @@
   .viz-tab[aria-pressed="true"] { box-shadow: inset 0 -2px 0 var(--color-primary); }
   .viz-tab:not([aria-pressed="true"]) strong { color: var(--color-muted-light); }
   .viz-head-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px var(--adm-inset); }
+  @media (max-width: 600px) { .viz-head-actions .adm-seg { display: inline-flex; width: auto; } }
+  @media (max-width: 380px) { .viz-tab { column-gap: 6px; padding-inline: 12px; } .viz-tab strong { font-size: 1.5rem; } }
   @media (max-width: 600px) { .viz-tabs { width: 100%; border-bottom: 1px solid var(--adm-rule); } .viz-tab { flex: 1; min-width: 0; } .viz-tab:last-child { border-right: 0; } }
 
   .viz-delta { display: inline-flex; align-items: center; gap: 2px; height: 20px; padding: 0 6px; border-radius: 6px; font-size: 12px; font-weight: 600; background: var(--color-surface); color: var(--color-muted); }
@@ -436,4 +457,14 @@
   .adm-chat:hover { background: var(--color-surface-blush); }
   .adm-bubble { align-self: flex-start; max-width: 80%; padding: 10px 14px; border-radius: 16px 16px 16px 4px; background: var(--color-surface); }
   .adm-bubble.is-us { align-self: flex-end; border-radius: 16px 16px 4px 16px; background: var(--color-primary); color: #fff; }
+}
+
+/*
+ * iPhones zoom the page when a field with text under 16px is tapped, and leave it
+ * zoomed, so it then slides left and right. Outside the layers, to beat text-sm.
+ */
+@media (max-width: 960px), (pointer: coarse) {
+  :is(.adm, .cmsx, .adm-signin) :is(input:not([type="checkbox"], [type="radio"]), select, textarea) {
+    font-size: 16px;
+  }
 }

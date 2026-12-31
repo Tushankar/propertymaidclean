@@ -104,4 +104,17 @@
     .cmsx-stage { padding: 8px; }
     .cmsx-hide-sm { display: none; }
   }
+
+  /* Phones: three full rows. Page, then mode, then actions. */
+  @media (max-width: 600px) {
+    .cmsx-bar { gap: 8px; padding: 10px 12px; }
+    .cmsx-devices { display: none; }
+    .cmsx-bar > * { width: 100%; }
+    .cmsx-page { flex: 1; min-width: 0; }
+    .cmsx .adm-seg { display: flex; }
+    .cmsx .adm-seg-btn { flex: 1; }
+    .cmsx-group--end { gap: 6px; margin-left: 0; }
+    .cmsx-group--end > .adm-btn:not(.cmsx-icon) { flex: 1; min-width: 0; padding-inline: 8px; white-space: normal; }
+    .cmsx-group--end > .cmsx-icon { flex: 0 0 36px; }
+  }
 }

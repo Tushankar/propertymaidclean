@@ -12,7 +12,7 @@ import { toast } from "@/lib/toast";
 import { DEMO } from "@/lib/demo/flag";
 import { ConversionFunnel, LeadsChart } from "./AdminCharts";
 import { TrafficPanels, useTraffic } from "./Traffic";
-import { Empty, Panel } from "./kit";
+import { Empty, Panel, PickList } from "./kit";
 import { BarList } from "./viz";
 
 export function AdminSeoAiTab({ onToast }: { onToast: (msg: string) => void }) {
@@ -82,7 +82,14 @@ export function AdminSeoAiTab({ onToast }: { onToast: (msg: string) => void }) {
 
       {subTab === "pages" && active && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-4 space-y-1.5">
+          <div className="min-w-0 lg:col-span-4">
+            <PickList
+              label="Page to edit"
+              value={active.id}
+              onChange={setSelectedId}
+              options={data.seoPages.map((p) => ({ value: p.id, label: `${p.label} (${p.path})` }))}
+            />
+            <div className="hidden space-y-1.5 lg:block">
             {data.seoPages.map((p) => (
               <button
                 key={p.id}
@@ -98,6 +105,7 @@ export function AdminSeoAiTab({ onToast }: { onToast: (msg: string) => void }) {
                 <p className="text-[11px] font-mono text-muted">{p.path}</p>
               </button>
             ))}
+            </div>
           </div>
 
           <div className="lg:col-span-8 rounded-2xl border border-border bg-white p-6 space-y-5">
@@ -260,7 +268,7 @@ export function AdminSeoAiTab({ onToast }: { onToast: (msg: string) => void }) {
               {copiedSchema ? "Copied" : "Copy JSON-LD"}
             </button>
           </div>
-          <pre className="max-h-[420px] overflow-auto rounded-xl bg-slate-950 p-4 text-xs text-emerald-300 font-mono leading-relaxed">
+          <pre className="max-h-[420px] overflow-auto rounded-xl bg-slate-950 p-4 text-xs text-emerald-300 font-mono leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">
             {liveSchemaJson}
           </pre>
         </div>
@@ -289,7 +297,7 @@ export function AdminSeoAiTab({ onToast }: { onToast: (msg: string) => void }) {
               Download sitemap.xml
             </button>
           </div>
-          <pre className="max-h-[420px] overflow-auto rounded-xl bg-slate-950 p-4 text-xs text-sky-200 font-mono leading-relaxed">
+          <pre className="max-h-[420px] overflow-auto rounded-xl bg-slate-950 p-4 text-xs text-sky-200 font-mono leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">
             {sitemapXml}
           </pre>
         </div>

@@ -14,7 +14,7 @@ import {
   UploadCloud,
 } from "lucide-react";
 import { useCms } from "../CmsProvider";
-import { ConfirmDelete, PageHead } from "./kit";
+import { ConfirmDelete, PageHead, PickList } from "./kit";
 import { ListInput, ServiceSeoFields } from "./ContentFields";
 import { publicHref } from "@/lib/content/href";
 import { blogPostSchema, firstError, slugify } from "@/lib/content/validation";
@@ -227,7 +227,17 @@ export function AdminServicesTab({ onToast }: { onToast: (msg: string) => void }
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-4 space-y-1.5">
+          <div className="min-w-0 lg:col-span-4">
+            <PickList
+              label="Service to edit"
+              value={active?.slug ?? ""}
+              onChange={setSelectedSlug}
+              options={filtered.map((s) => ({
+                value: s.slug,
+                label: `${s.title} (${s.isCustomQuoteOnly ? "custom quote" : `${s.priceFrom} ${s.priceUnit}`})`,
+              }))}
+            />
+            <div className="hidden space-y-1.5 lg:block">
             {filtered.map((s) => (
               <button
                 key={s.slug}
@@ -252,6 +262,7 @@ export function AdminServicesTab({ onToast }: { onToast: (msg: string) => void }
                 </p>
               </button>
             ))}
+            </div>
           </div>
 
           {active && (
@@ -457,7 +468,8 @@ export function AdminAreasTab({ onToast }: { onToast: (msg: string) => void }) {
             <code>/cleaning-*</code> pages and booking filters.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="adm-switchrow">
+          <div className="adm-seg">
           <button
             type="button"
             onClick={() => {
@@ -482,6 +494,7 @@ export function AdminAreasTab({ onToast }: { onToast: (msg: string) => void }) {
           >
             Towns ({data.towns.length})
           </button>
+          </div>
           <button
             type="button"
             onClick={() => {
@@ -543,7 +556,14 @@ export function AdminAreasTab({ onToast }: { onToast: (msg: string) => void }) {
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-4 space-y-1.5">
+          <div className="min-w-0 lg:col-span-4">
+            <PickList
+              label={tab === "counties" ? "County to edit" : "Town to edit"}
+              value={county?.slug ?? town?.slug ?? ""}
+              onChange={setSelectedSlug}
+              options={filtered.map((item) => ({ value: item.slug, label: item.name }))}
+            />
+            <div className="hidden space-y-1.5 lg:block">
             {filtered.map((item) => (
               <button
                 key={item.slug}
@@ -558,6 +578,7 @@ export function AdminAreasTab({ onToast }: { onToast: (msg: string) => void }) {
                 {item.name}
               </button>
             ))}
+            </div>
           </div>
 
           <div className="lg:col-span-8 rounded-2xl border border-border bg-white p-6 space-y-4">
@@ -1050,7 +1071,7 @@ export function AdminBlogMediaTab({ onToast }: { onToast: (msg: string) => void 
       )}
 
       {/* Search & Filters */}
-      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-white p-4">
+      <div className="adm-filters flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-white p-4">
         <div className="relative flex-1 min-w-[200px]">
           <Search
             className="w-4 h-4 text-muted-light absolute left-3 top-1/2 -translate-y-1/2"
@@ -1422,7 +1443,7 @@ export function AdminReviewsFaqsTab({ onToast }: { onToast: (msg: string) => voi
           </button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="adm-filters flex flex-wrap items-center gap-3">
           <div className="relative flex-1 min-w-[200px]">
             <Search
               className="w-4 h-4 text-muted-light absolute left-3 top-1/2 -translate-y-1/2"
@@ -1478,7 +1499,7 @@ export function AdminReviewsFaqsTab({ onToast }: { onToast: (msg: string) => voi
                     value={r.author}
                     onChange={(e) => upsertReview({ ...r, author: e.target.value })}
                     aria-label="Reviewer name"
-                    className="flex-1 min-w-[160px] rounded-lg border border-border px-3 py-1.5 text-sm font-semibold"
+                    className="w-full min-w-0 rounded-lg border border-border px-3 py-1.5 text-sm font-semibold sm:w-auto sm:min-w-[160px] sm:flex-1"
                   />
                   <select
                     value={r.starRating}
@@ -1489,7 +1510,7 @@ export function AdminReviewsFaqsTab({ onToast }: { onToast: (msg: string) => voi
                       })
                     }
                     aria-label="Star rating"
-                    className="adm-input"
+                    className="adm-input !w-auto flex-1 sm:flex-none"
                   >
                     {[5, 4, 3, 2, 1].map((n) => (
                       <option key={n} value={n}>

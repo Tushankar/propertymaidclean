@@ -56,7 +56,10 @@ export function SiteEditor({
   const [path, setPath] = useState("/");
   const [ready, setReady] = useState(0);
   const [mode, setMode] = useState<"edit" | "preview">("edit");
-  const [device, setDevice] = useState<(typeof DEVICES)[number]["id"]>("desktop");
+  const [device, setDevice] = useState<(typeof DEVICES)[number]["id"]>(() =>
+    // A phone shows the phone layout; a full desktop page shrunk onto it cannot be read.
+    typeof window !== "undefined" && window.innerWidth <= 600 ? "mobile" : "desktop"
+  );
   const [selected, setSelected] = useState<{ id: string; scroll: boolean } | null>(null);
   const [focus, setFocus] = useState<{ field: string } | null>(null);
   const [asking, setAsking] = useState(false);
@@ -226,7 +229,7 @@ export function SiteEditor({
           </select>
         </div>
 
-        <div className="cmsx-group" role="group" aria-label="Screen size">
+        <div className="cmsx-group cmsx-devices" role="group" aria-label="Screen size">
           {DEVICES.map(({ id, label, icon: Icon }) => (
             <button
               key={id}

@@ -90,6 +90,32 @@ export function Segmented<T extends string>({
   );
 }
 
+/** On narrow screens a long list of records becomes a dropdown, so the form sits right under it. */
+export function PickList({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  options: { value: string; label: string }[];
+  onChange: (value: string) => void;
+}) {
+  return (
+    <label className="adm-field lg:hidden">
+      <span className="adm-label">{label}</span>
+      <select className="adm-input" value={value} onChange={(e) => onChange(e.target.value)}>
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 export function SearchField({
   label,
   value,

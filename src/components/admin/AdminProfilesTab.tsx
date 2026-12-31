@@ -358,7 +358,7 @@ export function AdminProfilesTab({ onToast }: { onToast: (msg: string) => void }
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-white p-4">
+      <div className="adm-filters flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-white p-4">
         <div className="relative flex-1 min-w-[200px]">
           <Search
             className="w-4 h-4 text-muted-light absolute left-3 top-1/2 -translate-y-1/2"
