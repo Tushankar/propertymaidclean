@@ -1,6 +1,6 @@
 "use client";
 
-/** Analytics charts, drawn only from the records held in this browser. */
+/** Analytics charts, drawn only from stored enquiry and booking records. */
 
 import { useState } from "react";
 import { useCms } from "../CmsProvider";

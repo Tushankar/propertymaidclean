@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type ChangeEvent } from "react";
+import { useMemo, useState, type ChangeEvent, type FormEvent } from "react";
 import Link from "next/link";
 import {
   CheckCircle2,
@@ -26,6 +26,7 @@ import {
   downloadCmsJson,
   readImagePreviewCompressed,
 } from "@/lib/browser-utils";
+import { changePasswordAction } from "@/app/actions/admin";
 import { toast } from "@/lib/toast";
 
 function ImagePickerField({
@@ -55,7 +56,7 @@ function ImagePickerField({
         addedAt: new Date().toISOString().slice(0, 10),
       });
       onChange(preview);
-      onToast(`Uploaded ${file.name} (local preview).`);
+      onToast(`Uploaded ${file.name}.`);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not upload image.");
     }
@@ -80,7 +81,7 @@ function ImagePickerField({
         <div className="flex-1 min-w-[200px] space-y-2">
           <input
             type="text"
-            value={value.startsWith("data:") ? "[Uploaded local preview]" : value}
+            value={value.startsWith("data:") ? "[Uploading photo]" : value}
             onChange={(e) => onChange(e.target.value)}
             placeholder="/images/home-hero.jpg"
             className="adm-input font-mono"
@@ -1609,48 +1610,81 @@ export function AdminReviewsFaqsTab({ onToast }: { onToast: (msg: string) => voi
 }
 
 export function AdminSettingsTab({ onToast }: { onToast: (msg: string) => void }) {
-  const { data, importDataJson, resetAllData } = useCms();
+  const { data, adminSession, importDataJson, resetAllData } = useCms();
+  const [current, setCurrent] = useState("");
+  const [next, setNext] = useState("");
+  const [busy, setBusy] = useState(false);
 
   function handleImport(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
       const res = importDataJson(String(reader.result ?? ""));
-      if (res.ok) toast.success("Imported CMS backup JSON.");
+      if (res.ok) toast.success("Restoring website content from the backup.");
       else toast.error(`Import failed: ${res.error}`);
     };
     reader.readAsText(file);
   }
 
+  async function handlePassword(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setBusy(true);
+    const { error } = await changePasswordAction(current, next).catch(() => ({
+      error: "Could not reach the server.",
+    }));
+    setBusy(false);
+    if (error) return toast.error(error);
+    setCurrent("");
+    setNext("");
+    onToast("Password changed. Other devices have been signed out.");
+  }
+
   return (
     <div className="space-y-6">
-      <PageHead
-        title="Settings"
-        description="Back up your content and see what is still to be connected."
-      />
+      <PageHead title="Settings" description="Your password and content backups." />
+
+      <form onSubmit={handlePassword} className="adm-card space-y-4">
+        <h2 className="adm-h2">Change password</h2>
+        <p className="text-sm text-muted">Signed in as {adminSession?.email}.</p>
+        <input type="email" autoComplete="username" value={adminSession?.email ?? ""} readOnly hidden />
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-2xl">
+          <div className="adm-field">
+            <label htmlFor="pw-current" className="adm-label">Current password</label>
+            <input id="pw-current" type="password" autoComplete="current-password" required value={current} onChange={(e) => setCurrent(e.target.value)} className="adm-input" />
+          </div>
+          <div className="adm-field">
+            <label htmlFor="pw-next" className="adm-label">New password (10 characters or more)</label>
+            <input id="pw-next" type="password" autoComplete="new-password" required minLength={10} value={next} onChange={(e) => setNext(e.target.value)} className="adm-input" />
+          </div>
+        </div>
+        <button type="submit" disabled={busy} className="adm-btn adm-btn--primary disabled:opacity-60">
+          {busy ? "Saving…" : "Change password"}
+        </button>
+      </form>
+
       <div className="adm-card space-y-4">
-        <h2 className="adm-h2">Backup, Export &amp; Reset</h2>
+        <h2 className="adm-h2">Backup and restore</h2>
         <p className="text-sm text-muted">
-          Because this build is frontend-only, changes save in your browser&apos;s{" "}
-          <code>localStorage</code>. Export JSON to back up edits or commit them into a real
-          CMS/database seed later.
+          The download holds your website content and your customer records, so keep it somewhere
+          private. Restoring puts back website content only; customer records are left as they are.
         </p>
         <div className="flex flex-wrap gap-3">
           <button
             type="button"
             onClick={() => {
               downloadCmsJson(data);
-              onToast("Exported CMS JSON backup.");
+              onToast("Backup downloaded.");
             }}
             className="adm-btn adm-btn--primary"
           >
             <Download className="w-4 h-4" />
-            Export CMS JSON
+            Download backup
           </button>
           <label className="adm-btn">
             <Upload className="w-4 h-4 text-teal" />
-            Import CMS JSON
+            Restore from backup
             <input
               type="file"
               accept="application/json"
@@ -1660,60 +1694,21 @@ export function AdminSettingsTab({ onToast }: { onToast: (msg: string) => void }
           </label>
           <button
             type="button"
-            onClick={() => {
-              if (!window.confirm("Reset everything? All edits and records saved in this browser will be lost.")) return;
-              resetAllData();
-              onToast("Reset CMS store back to live-site defaults.");
+            onClick={async () => {
+              if (!window.confirm("Reset all website text, prices, blog posts, reviews and cleaners to the original versions? Bookings, enquiries and applications are kept.")) return;
+              try {
+                await resetAllData();
+                onToast("Website content reset to the original versions.");
+              } catch {
+                toast.error("Could not reset. Check the connection and try again.");
+              }
             }}
             className="adm-btn adm-btn--danger"
           >
             <RotateCcw className="w-4 h-4" />
-            Reset to Defaults
+            Reset website content
           </button>
         </div>
-      </div>
-
-      <div className="adm-card space-y-3">
-        <h2 className="adm-h2">
-          Production Integration Checklist (Stubbed Now)
-        </h2>
-        <ul className="space-y-2 text-sm text-foreground/85 list-disc pl-5">
-          <li>
-            <strong>Authentication:</strong> Replace <code>signInAdminStub</code> in{" "}
-            <code>src/lib/api-stubs.ts</code> with Auth.js (NextAuth), Clerk, or Supabase Auth
-            using HttpOnly cookies and server-side middleware.
-          </li>
-          <li>
-            <strong>Database:</strong> Replace <code>localStorage</code> in{" "}
-            <code>src/components/CmsProvider.tsx</code> with Postgres (Supabase/Neon + Drizzle
-            or Prisma) tables for bookings, enquiries, staff applications, cleaners, and CMS
-            entities.
-          </li>
-          <li>
-            <strong>Media &amp; ID Upload Storage:</strong> Replace{" "}
-            <code>readImagePreviewCompressed</code> with signed PUT uploads to Cloudflare R2,
-            AWS S3, or Cloudinary (private bucket for DBS/right-to-work documents).
-          </li>
-          <li>
-            <strong>Analytics:</strong> Connect GA4 Data API (measurement ID{" "}
-            <code>{data.aiVisibility.ga4MeasurementId || "not set"}</code>), Plausible, or
-            Vercel Analytics inside <code>fetchAnalyticsOverviewStub()</code>.
-          </li>
-          <li>
-            <strong>GrandRanker Content Migration:</strong> Copy full verified article bodies
-            from <code>blog.propertiesmaidclean.co.uk</code> into the draft stubs created under{" "}
-            <strong>Blog &amp; Media</strong> before publishing and setting 301 redirects.
-          </li>
-          <li>
-            <strong>Notifications &amp; Payments:</strong> Connect Resend / Postmark emails,
-            WhatsApp Business API, Jobber sync, and Stripe Checkout on the server.
-          </li>
-          <li>
-            <strong>On-Demand SEO Revalidation:</strong> Call Next.js{" "}
-            <code>revalidatePath()</code> after CMS mutations so SSR HTML, sitemap.xml, and{" "}
-            <code>llms.txt</code> stay in sync.
-          </li>
-        </ul>
       </div>
     </div>
   );

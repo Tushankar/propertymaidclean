@@ -151,7 +151,7 @@ export function AdminBookingsTab({ onToast }: TabProps) {
               ) : (
                 <>
                   A booking made on <Link href="/book" className="text-primary underline">the booking page</Link> in
-                  this browser appears here.
+                  the website appears here.
                 </>
               )
             }
@@ -389,7 +389,7 @@ export function AdminEnquiriesTab({ onToast }: TabProps) {
         ) : rows.length === 0 ? (
           <Empty
             title={data.enquiries.length ? "No messages match" : "No messages yet"}
-            text={data.enquiries.length ? "Clear the search or choose another status." : "A message sent from the contact page in this browser appears here."}
+            text={data.enquiries.length ? "Clear the search or choose another status." : "A message sent from the contact page appears here."}
           />
         ) : (
           <div className="adm-table-wrap">
@@ -556,7 +556,7 @@ export function AdminStaffAppsTab({ onToast }: TabProps) {
         {rows.length === 0 ? (
           <Empty
             title={data.staffApplications.length ? "No applications match" : "No applications yet"}
-            text={data.staffApplications.length ? "Clear the search or choose another status." : "An application sent from the Join our team page in this browser appears here."}
+            text={data.staffApplications.length ? "Clear the search or choose another status." : "An application sent from the Join our team page appears here."}
           />
         ) : (
           <div className="adm-table-wrap">

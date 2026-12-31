@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore, type FormEvent } from "react";
+import { useState, useSyncExternalStore, type FormEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -26,7 +26,6 @@ import {
 } from "lucide-react";
 import { useCms } from "../CmsProvider";
 import { BrandLogo } from "../BrandLogo";
-import { signInAdminStub, signOutAdminStub } from "@/lib/browser-utils";
 import { toast } from "@/lib/toast";
 import {
   AdminBookingsTab,
@@ -45,7 +44,6 @@ import { AdminAnalyticsTab, AdminSeoAiTab } from "./AdminSeoAnalyticsTabs";
 import { AdminHeader, type Notice } from "./AdminHeader";
 import { Dashboard } from "./Dashboard";
 import { SiteEditor } from "./editor/SiteEditor";
-import { SAMPLE_FLAG, useSampleData } from "./sample-data";
 
 const NAV = [
   {
@@ -98,12 +96,19 @@ const serverHash = () => "";
 const RAIL_KEY = "pmc_admin_sidebar_rail";
 
 export function AdminShell() {
-  const { adminSession } = useCms();
+  const { adminSession, adminStatus } = useCms();
+  if (adminStatus === "loading") {
+    return (
+      <div className="flex min-h-screen items-center justify-center text-muted" role="status">
+        Loading the admin…
+      </div>
+    );
+  }
   return adminSession ? <Portal email={adminSession.email} /> : <SignIn />;
 }
 
 function Portal({ email }: { email: string }) {
-  const { data, setAdminSession } = useCms();
+  const { data, signOut } = useCms();
   const hash = useSyncExternalStore(subscribeHash, readHash, serverHash);
   const current = ALL_ITEMS.find((item) => item.id === hash) ?? ALL_ITEMS[0];
   const [drawer, setDrawer] = useState(false);
@@ -134,19 +139,6 @@ function Portal({ email }: { email: string }) {
       .map((a) => ({ id: a.id, text: `Application from ${a.fullName}`, detail: a.areas.join(", "), tab: "staff" as const })),
   ].slice(0, 7);
 
-  // First visit with nothing stored: fill the admin with sample records so it can be reviewed.
-  const { load } = useSampleData();
-  const empty = !data.bookings.length && !data.enquiries.length && !data.staffApplications.length;
-  useEffect(() => {
-    let flag: string | null = "blocked";
-    try {
-      flag = window.localStorage.getItem(SAMPLE_FLAG);
-    } catch {
-      // Storage is blocked: leave the admin empty.
-    }
-    if (empty && flag === null) load();
-  }, [empty, load]);
-
   function go(id: AdminTab) {
     window.history.pushState(null, "", `#${id}`);
     window.dispatchEvent(new HashChangeEvent("hashchange"));
@@ -160,11 +152,6 @@ function Portal({ email }: { email: string }) {
       // Storage is blocked: the choice lasts for this visit only.
     }
     setRail(!rail);
-  }
-
-  async function signOut() {
-    await signOutAdminStub();
-    setAdminSession(null);
   }
 
   // The website editor takes the whole window, so the page being edited has room.
@@ -271,8 +258,8 @@ function Portal({ email }: { email: string }) {
 }
 
 function SignIn() {
-  const { setAdminSession } = useCms();
-  const [email, setEmail] = useState("owner@propertiesmaidclean.co.uk");
+  const { signIn } = useCms();
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
@@ -294,7 +281,11 @@ function SignIn() {
       return;
     }
     setBusy(true);
-    setAdminSession(await signInAdminStub(email.trim(), password));
+    const problem = await signIn(email.trim(), password);
+    if (problem) {
+      setPasswordError(problem);
+      toast.error(problem);
+    }
     setBusy(false);
   }
 
@@ -384,9 +375,6 @@ function SignIn() {
             </button>
           </form>
 
-          <p className="mt-5 rounded-xl bg-surface-blush px-4 py-3 text-sm text-muted">
-            Demo mode: any password works until real sign-in is connected.
-          </p>
           <p className="mt-8 text-center">
             <Link href="/" className="text-sm font-semibold text-muted hover:text-primary">
               Back to website

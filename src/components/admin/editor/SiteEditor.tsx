@@ -155,14 +155,12 @@ export function SiteEditor({
     replaceDraft(next);
   }
 
-  function publish() {
+  async function publish() {
     seen.current = null;
-    if (!publishDraft()) {
-      toast.error("Could not publish: the browser is out of space. Remove some uploaded photos.");
-      return;
-    }
+    // A failure shows its own message and keeps the draft.
+    if (!(await publishDraft())) return;
     setHistory({ undo: [], redo: [] });
-    toast.success("Published. The website in this browser now shows your changes.");
+    toast.success("Published. Your website now shows these changes.");
   }
 
   function discard() {

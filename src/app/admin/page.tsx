@@ -4,7 +4,7 @@ import { AdminShell } from "@/components/admin/AdminShell";
 
 export const metadata: Metadata = {
   title: `Admin Panel | ${SITE.shortName}`,
-  description: "Owner content management and operations dashboard (demo stub).",
+  description: "Owner content management and operations dashboard.",
   robots: { index: false, follow: false },
 };
 

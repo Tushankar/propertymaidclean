@@ -100,7 +100,6 @@ export function AdminHeader({
       </div>
 
       <div className="adm-topbar-actions">
-        <span className="adm-demo adm-hide-sm">Demo mode</span>
         <Link href="/" className="adm-iconbtn adm-hide-sm" aria-label="View website" title="View website">
           <ExternalLink size={17} aria-hidden="true" />
         </Link>

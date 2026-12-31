@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { BarChart3, Check, Copy, Download, Globe, Info, Sparkles } from "lucide-react";
+import { BarChart3, Check, Copy, Download, Globe, Sparkles } from "lucide-react";
 import { useCms } from "../CmsProvider";
 import type { SeoPageConfig } from "@/data/cms-schema";
 import { SITE } from "@/data/site";
@@ -10,8 +10,7 @@ import { buildSitemap } from "@/lib/content/sitemap";
 import { buildOrganizationNode } from "@/lib/seo";
 import { toast } from "@/lib/toast";
 import { ConversionFunnel, LeadsChart } from "./AdminCharts";
-import { useSampleData } from "./sample-data";
-import { Empty, Panel } from "./kit";
+import { TrafficPanels, useTraffic } from "./Traffic";
 
 export function AdminSeoAiTab({ onToast }: { onToast: (msg: string) => void }) {
   const { data, upsertSeoPage, updateAiVisibility } = useCms();
@@ -319,7 +318,7 @@ export function AdminSeoAiTab({ onToast }: { onToast: (msg: string) => void }) {
           </div>
 
           <div className="adm-field">
-            <label className="adm-label">GA4 Measurement ID (stub config)</label>
+            <label className="adm-label">GA4 Measurement ID (not used for the visitor figures)</label>
             <input
               type="text"
               value={data.aiVisibility.ga4MeasurementId}
@@ -355,7 +354,8 @@ export function AdminSeoAiTab({ onToast }: { onToast: (msg: string) => void }) {
 
 export function AdminAnalyticsTab() {
   const { data } = useCms();
-  const { loaded: hasSampleData } = useSampleData();
+  const traffic = useTraffic();
+  const counted = traffic && traffic !== "error" ? traffic : null;
 
   const bookingsByService = useMemo(() => {
     const counts = new Map<string, number>();
@@ -394,27 +394,18 @@ export function AdminAnalyticsTab() {
       <div>
         <h1 className="adm-title">Analytics &amp; Operational Metrics</h1>
         <p className="adm-sub">
-          Strictly live browser-store metrics only — no invented visitor counts or fake charts.
-        </p>
-      </div>
-
-      <div className="flex items-start gap-2.5 rounded-xl border border-teal-light bg-surface-teal/70 px-4 py-3 text-xs text-teal">
-        <Info className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-        <p>
-          <strong>Traffic analytics not connected yet:</strong> Wire GA4 Data API (ID{" "}
-          <code>{data.aiVisibility.ga4MeasurementId || "G-XXXXXXXX"}</code> discovered on the live
-          blog subdomain), Plausible, or Vercel Analytics into{" "}
-          <code>fetchAnalyticsOverviewStub()</code> in <code>src/lib/api-stubs.ts</code> to
-          show real visitor numbers. The enquiry and booking charts below already work.
+          Website visitors and the enquiries they sent. Every figure is counted, none are estimated.
         </p>
       </div>
 
       {/* KPI cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="rounded-2xl border border-dashed border-border bg-white p-5">
-          <p className="adm-label">Visitors (30d)</p>
-          <p className="text-2xl font-bold text-muted-light mt-1">Not connected</p>
-          <p className="text-[11px] text-muted-light mt-0.5">Connect GA4 / Plausible</p>
+        <div className="adm-card">
+          <p className="adm-label">Visitors (30 days)</p>
+          <p className="text-3xl font-bold text-foreground mt-1">{counted ? counted.visitors : "—"}</p>
+          <p className="text-[11px] text-muted-light mt-0.5">
+            {counted ? `${counted.views} page views` : "Loading"}
+          </p>
         </div>
         <div className="adm-card">
           <p className="adm-label">Contact Enquiries</p>
@@ -436,16 +427,12 @@ export function AdminAnalyticsTab() {
             {bookingSharePct !== null ? `${bookingSharePct}%` : "—"}
           </p>
           <p className="text-[11px] text-muted-light mt-0.5">
-            {totalLeads > 0 ? `${data.bookings.length} of ${totalLeads} local leads` : "Submit a test lead to compute"}
+            {totalLeads > 0 ? `${data.bookings.length} of ${totalLeads} leads` : "No leads yet"}
           </p>
         </div>
       </div>
 
-      {hasSampleData && (
-        <p className="rounded-xl bg-surface-blush px-4 py-3 text-sm text-muted">
-          These figures include sample data. Remove it from the Dashboard to see your own records only.
-        </p>
-      )}
+      <TrafficPanels traffic={traffic} />
 
       <LeadsChart />
       <ConversionFunnel />
@@ -459,7 +446,7 @@ export function AdminAnalyticsTab() {
           </div>
           {data.bookings.length === 0 ? (
             <p className="text-xs text-muted py-8 text-center rounded-xl bg-surface border border-dashed border-border">
-              No bookings submitted yet. Submit a test booking on <code>/book</code> to see live bars.
+              No bookings yet.
             </p>
           ) : (
             <div className="space-y-3">
@@ -504,13 +491,6 @@ export function AdminAnalyticsTab() {
           </div>
         </div>
       </div>
-
-      <Panel title="Visitors over time">
-        <Empty
-          title="Visitor tracking is not connected"
-          text="Visitor numbers and visit-to-enquiry rates appear once an analytics service such as Plausible or GA4 is connected. None are estimated here."
-        />
-      </Panel>
 
       {/* Content & Readiness metrics */}
       <div className="adm-card">

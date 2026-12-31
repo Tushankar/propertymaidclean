@@ -314,7 +314,7 @@ export function Header() {
                   onClick={() => setMobileOpen(false)}
                   className="px-3.5 py-2.5 rounded-xl text-sm font-medium text-muted hover:bg-surface"
                 >
-                  Owner Admin (Demo)
+                  Owner Admin
                 </Link>
               </div>
 
