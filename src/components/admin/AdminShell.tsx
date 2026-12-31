@@ -27,6 +27,7 @@ import {
 import { useCms } from "../CmsProvider";
 import { BrandLogo } from "../BrandLogo";
 import { toast } from "@/lib/toast";
+import { DEMO } from "@/lib/demo/flag";
 import {
   AdminBookingsTab,
   AdminEnquiriesTab,

@@ -26,7 +26,7 @@ import {
   downloadCmsJson,
   readImagePreviewCompressed,
 } from "@/lib/browser-utils";
-import { changePasswordAction } from "@/app/actions/admin";
+import { backend } from "@/lib/backend";
 import { toast } from "@/lib/toast";
 
 function ImagePickerField({
@@ -1631,7 +1631,7 @@ export function AdminSettingsTab({ onToast }: { onToast: (msg: string) => void }
   async function handlePassword(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setBusy(true);
-    const { error } = await changePasswordAction(current, next).catch(() => ({
+    const { error } = await backend.changePassword(current, next).catch(() => ({
       error: "Could not reach the server.",
     }));
     setBusy(false);

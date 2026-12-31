@@ -2,7 +2,7 @@
 
 /** Website visitors, counted by this site without cookies. */
 import { useEffect, useState } from "react";
-import { loadTrafficAction } from "@/app/actions/admin";
+import { backend } from "@/lib/backend";
 import type { Traffic } from "@/lib/server/analytics";
 import { Empty, Panel } from "./kit";
 
@@ -14,7 +14,7 @@ export function useTraffic(): Traffic | "error" | null {
   const [traffic, setTraffic] = useState<Traffic | "error" | null>(null);
   useEffect(() => {
     let current = true;
-    loadTrafficAction().then(
+    backend.traffic().then(
       (result) => current && setTraffic(result),
       () => current && setTraffic("error")
     );

@@ -41,7 +41,8 @@ import {
   BOOKING_TIME_SLOTS,
   type BookingRecord,
 } from "@/data/professionals";
-import { submitBooking } from "@/app/actions/public";
+import { backend } from "@/lib/backend";
+import { DEMO } from "@/lib/demo/flag";
 import { buildWhatsAppUrl } from "@/data/site";
 import { useSite } from "./Site";
 import { toast } from "@/lib/toast";
@@ -335,7 +336,7 @@ export function BookingWizard() {
     }
 
     setSending(true);
-    const result = await submitBooking({
+    const result = await backend.submitBooking({
       source: "book-wizard",
       assignedCleanerId: preferredCleanerId || null,
       postcode,
@@ -407,8 +408,9 @@ export function BookingWizard() {
               We&apos;ve got your booking request!
             </h2>
             <p className="text-sm text-muted mt-1">
-              It has reached our team and we will be in touch to confirm it. No payment was taken
-              today. To hear back sooner, you can also message us:
+              {DEMO
+                ? "This is a preview, so nothing was sent. The request now shows under Bookings in the admin dashboard on this device."
+                : "It has reached our team and we will be in touch to confirm it. No payment was taken today. To hear back sooner, you can also message us:"}
             </p>
           </div>
         </div>

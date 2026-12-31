@@ -11,7 +11,8 @@ import {
   RIGHT_TO_WORK_OPTIONS,
 } from "@/data/professionals";
 import { readImagePreviewCompressed } from "@/lib/browser-utils";
-import { submitApplication } from "@/app/actions/public";
+import { backend } from "@/lib/backend";
+import { DEMO } from "@/lib/demo/flag";
 import { toast } from "@/lib/toast";
 import { SiteLink, SiteValue } from "@/components/Site";
 
@@ -91,7 +92,7 @@ export function StaffRegistrationForm() {
     }
 
     setSending(true);
-    const result = await submitApplication({
+    const result = await backend.submitApplication({
       fullName: fullName.trim(),
       email: email.trim(),
       phone: phone.trim(),
@@ -129,8 +130,11 @@ export function StaffRegistrationForm() {
           Application received
         </h2>
         <p className="text-sm sm:text-base text-muted max-w-xl mx-auto">
-          Thank you, <strong>{submitted.fullName}</strong>. We will review your application and
-          contact you. Questions? Email{" "}
+          Thank you, <strong>{submitted.fullName}</strong>.{" "}
+          {DEMO
+            ? "This is a preview, so nothing was sent. The application now shows under Staff applications in the admin dashboard on this device."
+            : "We will review your application and contact you."}{" "}
+          Questions? Email{" "}
           <SiteLink to="email"  className="font-semibold text-primary underline">
             <SiteValue field="email" />
           </SiteLink>

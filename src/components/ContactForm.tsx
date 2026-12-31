@@ -8,7 +8,8 @@ import {
   type ContactFormValues,
   type StubSubmissionResult,
 } from "@/lib/form-handlers";
-import { submitEnquiry } from "@/app/actions/public";
+import { backend } from "@/lib/backend";
+import { DEMO } from "@/lib/demo/flag";
 import { useSite } from "./Site";
 import { toast } from "@/lib/toast";
 import { WhatsAppIcon } from "@/components/BrandIcons";
@@ -52,7 +53,7 @@ export function ContactForm() {
     setSubmitting(true);
     try {
       const res = await submitContactMessage(parsed.data, site);
-      const saved = await submitEnquiry({
+      const saved = await backend.submitEnquiry({
         name: parsed.data.name,
         email: parsed.data.email,
         phone: parsed.data.phone ?? "",
@@ -82,7 +83,9 @@ export function ContactForm() {
               We have your message
             </h3>
             <p className="text-sm text-muted mt-1">
-              We will be in touch. To hear back sooner, you can also message us below.
+              {DEMO
+                ? "This is a preview, so nothing was sent. The message now shows under Enquiries in the admin dashboard on this device."
+                : "We will be in touch. To hear back sooner, you can also message us below."}
             </p>
           </div>
         </div>

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DEMO } from "@/lib/demo/flag";
 import { SESSION_COOKIE } from "@/lib/server/auth";
 import { recordView } from "@/lib/server/analytics";
 import { allow, clientIp } from "@/lib/server/rate-limit";
@@ -10,6 +11,7 @@ const body = z.object({
 
 export async function POST(request: Request) {
   const done = new Response(null, { status: 204 });
+  if (DEMO) return done;
   try {
     // The owner's own visits are not counted.
     if (request.headers.get("cookie")?.includes(`${SESSION_COOKIE}=`)) return done;

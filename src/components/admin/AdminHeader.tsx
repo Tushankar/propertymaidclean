@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { DEMO } from "@/lib/demo/flag";
 import Link from "next/link";
 import { Bell, ChevronDown, ExternalLink, LogOut, Menu, Settings, X } from "lucide-react";
 import { BrandLogo } from "../BrandLogo";
@@ -100,6 +101,7 @@ export function AdminHeader({
       </div>
 
       <div className="adm-topbar-actions">
+        {DEMO && <span className="adm-demo adm-hide-sm">Preview · sample data</span>}
         <Link href="/" className="adm-iconbtn adm-hide-sm" aria-label="View website" title="View website">
           <ExternalLink size={17} aria-hidden="true" />
         </Link>

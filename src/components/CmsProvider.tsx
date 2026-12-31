@@ -33,18 +33,18 @@ import type { CountyLocation, TownLocation } from "@/data/locations";
 import { COMPANION_BLOG_ARTICLES, type BlogPost } from "@/data/blog";
 import type { GoogleReview } from "@/data/reviews";
 import type { BookingRecord, CleanerProfile, EnquiryRecord } from "@/data/professionals";
-import {
-  deleteRecordAction,
-  loadAdminAction,
-  resetContentAction,
-  saveContentAction,
-  saveRecordAction,
-  signInAction,
-  signOutAction,
-  type AdminSnapshot,
-} from "@/app/actions/admin";
+import type { AdminSnapshot } from "@/app/actions/admin";
+import { backend } from "@/lib/backend";
+import { DEMO } from "@/lib/demo/flag";
 import { createId } from "@/lib/browser-utils";
-import { CONTENT_KEYS, RECORD_KINDS, mergeContent, type ContentKey, type Overrides } from "@/lib/content/merge";
+import {
+  CONTENT_KEYS,
+  RECORD_KINDS,
+  mergeContent,
+  publicOverrides,
+  type ContentKey,
+  type Overrides,
+} from "@/lib/content/merge";
 import { createSaveQueue } from "@/lib/save-queue";
 import { toast } from "@/lib/toast";
 import {
@@ -147,7 +147,8 @@ export function CmsProvider({ initial, children }: { initial: Overrides; childre
   const pathname = usePathname();
   const draftRaw = useSyncExternalStore(subscribeDraft, readDraftRaw, noDraft);
   const inCanvas = useSyncExternalStore(noSubscribe, isCanvas, () => false);
-  const needsAdmin = pathname.startsWith("/admin") || inCanvas;
+  // The preview keeps its edits in the browser, so every page reads them from there.
+  const needsAdmin = DEMO || pathname.startsWith("/admin") || inCanvas;
 
   const [admin, setAdmin] = useState<Admin | null>(null);
   const [checked, setChecked] = useState(false);
@@ -162,7 +163,7 @@ export function CmsProvider({ initial, children }: { initial: Overrides; childre
 
   const reload = useCallback(async () => {
     try {
-      const snapshot = await loadAdminAction();
+      const snapshot = await backend.loadAdmin();
       apply(snapshot ? fromSnapshot(snapshot) : null);
     } catch {
       toast.error("Could not reach the server.");
@@ -197,7 +198,12 @@ export function CmsProvider({ initial, children }: { initial: Overrides; childre
   }, [needsAdmin, queue, reload]);
 
   const publicData = useMemo(() => mergeContent(initial), [initial]);
-  const published = needsAdmin && admin ? admin.data : publicData;
+  const published = useMemo(() => {
+    if (!needsAdmin || !admin) return publicData;
+    // Outside the admin, the preview still hides drafts and paused cleaners.
+    if (DEMO && !inCanvas && !pathname.startsWith("/admin")) return publicOverrides(admin.data) as CmsData;
+    return admin.data;
+  }, [admin, inCanvas, needsAdmin, pathname, publicData]);
   const draft = useMemo(() => parseDraft(draftRaw), [draftRaw]);
   const data = useMemo(
     () => (inCanvas ? { ...published, ...draft } : published),
@@ -218,7 +224,7 @@ export function CmsProvider({ initial, children }: { initial: Overrides; childre
         const current = store.current;
         if (!current) return false;
         const value = current.data[key];
-        const result = await saveContentAction(key, value, current.versions[key] ?? 0).catch(() => null);
+        const result = await backend.saveContent(key, value, current.versions[key] ?? 0).catch(() => null);
         if (!result?.ok) {
           await failed(result?.error ?? "Your change was not saved. Check the connection and sign in again.");
           return false;
@@ -251,7 +257,7 @@ export function CmsProvider({ initial, children }: { initial: Overrides; childre
         for (const record of after[kind]) {
           if (old.get(record.id) !== record) {
             queue.push(`${kind}:${record.id}`, async () => {
-              const result = await saveRecordAction(kind, record).catch(() => null);
+              const result = await backend.saveRecord(kind, record).catch(() => null);
               if (result && !result.error) return true;
               await failed(result?.error ?? "Your change was not saved. Check the connection and sign in again.");
               return false;
@@ -262,7 +268,7 @@ export function CmsProvider({ initial, children }: { initial: Overrides; childre
         for (const id of old.keys()) {
           queue.push(`${kind}:${id}`, async () => {
             try {
-              await deleteRecordAction(kind, id);
+              await backend.deleteRecord(kind, id);
               return true;
             } catch {
               await failed("That record was not deleted. Check the connection and sign in again.");
@@ -300,7 +306,7 @@ export function CmsProvider({ initial, children }: { initial: Overrides; childre
   const signIn = useCallback(
     async (email: string, password: string) => {
       try {
-        const { error } = await signInAction(email, password);
+        const { error } = await backend.signIn(email, password);
         if (error) return error;
         await reload();
         return null;
@@ -313,7 +319,7 @@ export function CmsProvider({ initial, children }: { initial: Overrides; childre
 
   const signOut = useCallback(async () => {
     await queue.flush();
-    await signOutAction();
+    await backend.signOut();
     writeDraftRaw(null);
     apply(null);
   }, [apply, queue]);
@@ -605,7 +611,7 @@ export function CmsProvider({ initial, children }: { initial: Overrides; childre
       },
       resetAllData: async () => {
         await queue.flush();
-        await resetContentAction();
+        await backend.resetContent();
         writeDraftRaw(null);
         await reload();
       },

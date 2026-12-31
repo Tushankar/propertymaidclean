@@ -13,6 +13,11 @@ const COUNTIES = [
 ] as const;
 
 const nextConfig: NextConfig = {
+  env: {
+    // Client preview with sample data until a database is connected. See src/lib/demo/flag.ts.
+    NEXT_PUBLIC_DEMO:
+      process.env.DEMO_MODE === "off" || (process.env.DATABASE_URL && process.env.DEMO_MODE !== "on") ? "" : "1",
+  },
   experimental: {
     // Admin saves can carry uploaded photos.
     serverActions: { bodySizeLimit: "4mb" },

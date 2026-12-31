@@ -6,6 +6,7 @@
 import "server-only";
 import { cache } from "react";
 import type { CmsData } from "@/data/cms-schema";
+import { DEMO } from "@/lib/demo/flag";
 import { readContent } from "@/lib/server/content";
 import { skipDatabase } from "@/lib/server/db";
 import { mergeContent, publicOverrides, type ContentKey, type Overrides } from "./merge";
@@ -14,7 +15,7 @@ export type PublicContent = Pick<CmsData, Exclude<ContentKey, "mediaLibrary">>;
 
 /** The saved changes a visitor may see. Read once per request. */
 export const getPublicOverrides = cache(async (): Promise<Overrides> => {
-  if (skipDatabase()) return {};
+  if (DEMO || skipDatabase()) return {};
   return publicOverrides((await readContent()).overrides);
 });
 

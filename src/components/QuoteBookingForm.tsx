@@ -9,7 +9,8 @@ import {
   type QuoteFormValues,
   type StubSubmissionResult,
 } from "@/lib/form-handlers";
-import { submitBooking } from "@/app/actions/public";
+import { backend } from "@/lib/backend";
+import { DEMO } from "@/lib/demo/flag";
 import { useCms } from "./CmsProvider";
 import { useSite } from "./Site";
 import { toast } from "@/lib/toast";
@@ -320,7 +321,7 @@ export function QuoteBookingForm({
     try {
       const res = await submitQuoteRequest(parsed.data, site);
       const svc = data.services.find((s) => s.title === parsed.data.service);
-      const saved = await submitBooking({
+      const saved = await backend.submitBooking({
         source: "get-quote",
         assignedCleanerId: null,
         postcode: parsed.data.postcode,
@@ -405,7 +406,9 @@ export function QuoteBookingForm({
         <div>
           <h3 className="text-2xl font-bold text-foreground">We have your request</h3>
           <p className="mt-2 text-sm text-muted">
-            We will reply with your quote. To hear back sooner, you can also message us below.
+            {DEMO
+              ? "This is a preview, so nothing was sent. The request now shows under Bookings in the admin dashboard on this device."
+              : "We will reply with your quote. To hear back sooner, you can also message us below."}
           </p>
         </div>
 
