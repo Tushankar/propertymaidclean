@@ -8,8 +8,7 @@ import {
   type ContactFormValues,
   type StubSubmissionResult,
 } from "@/lib/form-handlers";
-import { createId, submitEnquiryStub } from "@/lib/browser-utils";
-import { useCms } from "./CmsProvider";
+import { submitEnquiry } from "@/app/actions/public";
 import { useSite } from "./Site";
 import { toast } from "@/lib/toast";
 import { WhatsAppIcon } from "@/components/BrandIcons";
@@ -17,7 +16,6 @@ import { WhatsAppIcon } from "@/components/BrandIcons";
 type ContactErrors = Partial<Record<keyof ContactFormValues, string>>;
 
 export function ContactForm() {
-  const { addEnquiry } = useCms();
   const site = useSite();
   const [values, setValues] = useState<ContactFormValues>({
     name: "",
@@ -54,17 +52,16 @@ export function ContactForm() {
     setSubmitting(true);
     try {
       const res = await submitContactMessage(parsed.data, site);
-      const enquiry = {
-        id: createId("enq"),
-        createdAt: new Date().toISOString(),
-        status: "new" as const,
+      const saved = await submitEnquiry({
         name: parsed.data.name,
         email: parsed.data.email,
         phone: parsed.data.phone ?? "",
         message: parsed.data.message,
-      };
-      await submitEnquiryStub(enquiry);
-      addEnquiry(enquiry);
+      }).catch(() => null);
+      if (!saved?.ok) {
+        toast.error(saved?.error ?? "We could not send your message. Please call or WhatsApp us.");
+        return;
+      }
       setResult(res);
     } finally {
       setSubmitting(false);
@@ -82,10 +79,10 @@ export function ContactForm() {
           <CheckCircle2 className="w-6 h-6 text-success shrink-0 mt-0.5" aria-hidden="true" />
           <div>
             <h3 className="text-lg font-bold text-foreground">
-              One more step: send your message
+              We have your message
             </h3>
             <p className="text-sm text-muted mt-1">
-              We have not received it yet. Send it to us by WhatsApp or email below.
+              We will be in touch. To hear back sooner, you can also message us below.
             </p>
           </div>
         </div>

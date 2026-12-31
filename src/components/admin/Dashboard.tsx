@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useCms } from "../CmsProvider";
 import { BOOKING_TONE, estimateLabel } from "./AdminOpsTabs";
-import { Badge, Drawer, Empty, PageHead, Panel, ViewDetails, openOnArrival } from "./kit";
-import { SAMPLE_CHATS, useSampleData, type Chat } from "./sample-data";
+import { Badge, Empty, PageHead, Panel, ViewDetails, openOnArrival } from "./kit";
+import { useTraffic } from "./Traffic";
 
 const WEEKS = 8;
 const WEEK_MS = 7 * 86_400_000;
@@ -99,10 +99,9 @@ function StickyColumn({ children }: { children: ReactNode }) {
   );
 }
 
-export function Dashboard({ go }: { go: (tab: "bookings" | "enquiries" | "staff" | "cleaners") => void }) {
+export function Dashboard({ go }: { go: (tab: "bookings" | "enquiries" | "staff" | "cleaners" | "analytics") => void }) {
   const { data } = useCms();
-  const sample = useSampleData();
-  const [chat, setChat] = useState<Chat | null>(null);
+  const traffic = useTraffic();
   // Read once, so the figures do not move between renders.
   const [now] = useState(() => Date.now());
 
@@ -140,7 +139,6 @@ export function Dashboard({ go }: { go: (tab: "bookings" | "enquiries" | "staff"
   const newEnquiries = data.enquiries.filter((e) => e.status === "new").length;
   const pending = data.staffApplications.filter((a) => a.status === "pending").length;
   const recent = [...data.bookings].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 6);
-  const chats = sample.loaded ? SAMPLE_CHATS : [];
   const today = new Date(now).toISOString().slice(0, 10);
   const upcoming = data.bookings
     .filter((b) => b.preferredDate >= today && b.status !== "cancelled" && b.status !== "completed")
@@ -160,16 +158,6 @@ export function Dashboard({ go }: { go: (tab: "bookings" | "enquiries" | "staff"
       <PageHead
         title="Dashboard"
         description="Bookings, messages and what needs your attention."
-        actions={
-          sample.loaded ? (
-            <>
-              <Badge tone="warn">Showing sample data</Badge>
-              <button type="button" className="adm-btn" onClick={sample.remove}>Remove sample data</button>
-            </>
-          ) : (
-            <button type="button" className="adm-btn" onClick={sample.load}>Load sample data</button>
-          )
-        }
       />
 
       <div className="adm-stats">
@@ -297,24 +285,20 @@ export function Dashboard({ go }: { go: (tab: "bookings" | "enquiries" | "staff"
               ))}
             </ul>
           </Panel>
-          <Panel title="Recent chats" flush>
-            {chats.length === 0 ? (
-              <Empty title="Chat is not connected" text="Customer conversations appear here once a chat service is connected." />
+          <Panel
+            title="Website visitors, 30 days"
+            flush
+            actions={<button type="button" className="adm-btn" onClick={() => go("analytics")}>Analytics</button>}
+          >
+            {traffic === null || traffic === "error" ? (
+              <Empty title={traffic ? "Could not load visitor figures" : "Loading…"} text="" />
             ) : (
               <ul className="adm-rows">
-                {chats.map((item) => (
-                  <li key={item.id}>
-                    <button type="button" className="adm-chat" onClick={() => setChat(item)}>
-                      <span className="adm-avatar" aria-hidden="true">{initials(item.name)}</span>
-                      <span className="min-w-0 flex-1">
-                        <span className="adm-cell-title">{item.name}</span>
-                        <span className="adm-cell-sub truncate">{item.messages[item.messages.length - 1].text}</span>
-                      </span>
-                      <span className="flex flex-col items-end gap-1">
-                        <span className="adm-cell-sub">{item.time}</span>
-                        {item.unread > 0 && <span className="adm-nav-count">{item.unread}</span>}
-                      </span>
-                    </button>
+                <li><div className="adm-row"><span>Visitors</span><span>{traffic.visitors}</span></div></li>
+                <li><div className="adm-row"><span>Page views</span><span>{traffic.views}</span></div></li>
+                {traffic.pages.slice(0, 3).map((page) => (
+                  <li key={page.label}>
+                    <div className="adm-row"><span className="truncate">{page.label}</span><span>{page.views}</span></div>
                   </li>
                 ))}
               </ul>
@@ -323,18 +307,6 @@ export function Dashboard({ go }: { go: (tab: "bookings" | "enquiries" | "staff"
         </StickyColumn>
       </div>
 
-      {chat && (
-        <Drawer title={chat.name} subtitle="Sample conversation. Chat is not connected yet." onClose={() => setChat(null)}>
-          <ul className="flex flex-col gap-2.5">
-            {chat.messages.map((message, i) => (
-              <li key={i} className={`adm-bubble ${message.from === "us" ? "is-us" : ""}`}>
-                <span className="sr-only">{message.from === "us" ? "You: " : `${chat.name}: `}</span>
-                {message.text}
-              </li>
-            ))}
-          </ul>
-        </Drawer>
-      )}
     </>
   );
 }

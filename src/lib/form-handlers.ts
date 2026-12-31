@@ -41,7 +41,6 @@ export const contactSchema = z.object({
 export type ContactFormValues = z.infer<typeof contactSchema>;
 
 export interface StubSubmissionResult {
-  mode: "frontend-stub";
   summaryText: string;
   whatsappUrl: string;
   mailtoUrl: string;
@@ -81,15 +80,7 @@ export function formatContactSummary(values: ContactFormValues, contact: Contact
   return lines.filter(Boolean).join("\n");
 }
 
-/**
- * FRONTEND-ONLY STUB: Quote / Booking Submission Handler
- *
- * No request is sent to any backend server. Replace this function body with
- * your preferred integration when wiring production:
- *   - Jobber embedded form / webhook
- *   - Next.js Route Handler (POST /api/quote) -> Resend / SendGrid / SMTP
- *   - Formspree / Make / Zapier endpoint
- */
+/** The same request as text, so the customer can also send it by WhatsApp or email. */
 export async function submitQuoteRequest(
   values: QuoteFormValues,
   contact: Contact = SITE
@@ -100,12 +91,7 @@ export async function submitQuoteRequest(
   );
   const body = encodeURIComponent(summaryText);
 
-  if (process.env.NODE_ENV === "development") {
-    console.info("[STUB submitQuoteRequest] Ready for backend integration:", values);
-  }
-
   return {
-    mode: "frontend-stub",
     summaryText,
     whatsappUrl: buildWhatsAppUrl(summaryText, contact.whatsappHref),
     mailtoUrl: `mailto:${contact.email}?subject=${subject}&body=${body}`,
@@ -113,12 +99,6 @@ export async function submitQuoteRequest(
   };
 }
 
-/**
- * FRONTEND-ONLY STUB: Contact Form Submission Handler
- *
- * Live site posts to `/api/contact/contact-us` (not present in this frontend-only build).
- * Replace this body with your backend route, email provider, or CRM webhook.
- */
 export async function submitContactMessage(
   values: ContactFormValues,
   contact: Contact = SITE
@@ -127,12 +107,7 @@ export async function submitContactMessage(
   const subject = encodeURIComponent(`Website Enquiry from ${values.name}`);
   const body = encodeURIComponent(summaryText);
 
-  if (process.env.NODE_ENV === "development") {
-    console.info("[STUB submitContactMessage] Ready for backend integration:", values);
-  }
-
   return {
-    mode: "frontend-stub",
     summaryText,
     whatsappUrl: buildWhatsAppUrl(summaryText, contact.whatsappHref),
     mailtoUrl: `mailto:${contact.email}?subject=${subject}&body=${body}`,

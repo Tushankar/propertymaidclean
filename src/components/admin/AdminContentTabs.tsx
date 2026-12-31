@@ -89,7 +89,7 @@ function ImagePickerField({
           <div className="flex flex-wrap gap-2">
             <label className="adm-btn">
               <UploadCloud className="w-3.5 h-3.5 text-primary" />
-              Upload Preview
+              Upload photo
               <input
                 type="file"
                 accept="image/jpeg,image/png,image/webp"

@@ -9,18 +9,14 @@ import {
   AVAILABILITY_WINDOWS,
   DBS_STATUS_OPTIONS,
   RIGHT_TO_WORK_OPTIONS,
-  type StaffApplication,
 } from "@/data/professionals";
-import {
-  createId,
-  readImagePreviewCompressed,
-  submitStaffApplicationStub,
-} from "@/lib/browser-utils";
+import { readImagePreviewCompressed } from "@/lib/browser-utils";
+import { submitApplication } from "@/app/actions/public";
 import { toast } from "@/lib/toast";
 import { SiteLink, SiteValue } from "@/components/Site";
 
 export function StaffRegistrationForm() {
-  const { data, addStaffApplication } = useCms();
+  const { data } = useCms();
 
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
@@ -52,7 +48,8 @@ export function StaffRegistrationForm() {
   const [photoFileName, setPhotoFileName] = useState<string | null>(null);
   const [consentChecked, setConsentChecked] = useState(false);
 
-  const [submitted, setSubmitted] = useState<StaffApplication | null>(null);
+  const [submitted, setSubmitted] = useState<{ fullName: string } | null>(null);
+  const [sending, setSending] = useState(false);
 
   const areaOptions = Array.from(
     new Set([...data.counties.map((c) => c.name), ...data.towns.map((t) => t.name)])
@@ -93,10 +90,8 @@ export function StaffRegistrationForm() {
       return toast.error("Please confirm the accuracy and GDPR consent checkbox.");
     }
 
-    const application: StaffApplication = {
-      id: createId("staff"),
-      submittedAt: new Date().toISOString(),
-      status: "pending",
+    setSending(true);
+    const result = await submitApplication({
       fullName: fullName.trim(),
       email: email.trim(),
       phone: phone.trim(),
@@ -115,11 +110,13 @@ export function StaffRegistrationForm() {
       referencesSummary: referencesSummary.trim(),
       photoDataUrl,
       photoFileName,
-    };
-
-    await submitStaffApplicationStub(application);
-    addStaffApplication(application);
-    setSubmitted(application);
+    }).catch(() => null);
+    setSending(false);
+    if (!result?.ok) {
+      toast.error(result?.error ?? "We could not send your application. Please email it to us.");
+      return;
+    }
+    setSubmitted(result.record);
   }
 
   if (submitted) {
@@ -129,23 +126,17 @@ export function StaffRegistrationForm() {
           <CheckCircle2 className="w-7 h-7" aria-hidden="true" />
         </span>
         <h2 className="text-2xl sm:text-3xl font-bold text-foreground">
-          Application saved, not yet sent
+          Application received
         </h2>
         <p className="text-sm sm:text-base text-muted max-w-xl mx-auto">
-          Thank you, <strong>{submitted.fullName}</strong>. Online applications are not
-          connected yet, so we have not received this. Please email your details to{" "}
+          Thank you, <strong>{submitted.fullName}</strong>. We will review your application and
+          contact you. Questions? Email{" "}
           <SiteLink to="email"  className="font-semibold text-primary underline">
             <SiteValue field="email" />
           </SiteLink>
           .
         </p>
         <div className="flex flex-wrap justify-center gap-3 pt-2">
-          <Link
-            href="/admin"
-            className="rounded-full bg-primary px-7 py-3 text-sm font-semibold text-white hover:bg-primary-hover"
-          >
-            Review in Admin Panel →
-          </Link>
           <button
             type="button"
             onClick={() => setSubmitted(null)}
@@ -549,6 +540,7 @@ export function StaffRegistrationForm() {
 
       <button
         type="submit"
+        disabled={sending}
         className="w-full rounded-full bg-primary px-8 py-3.5 text-base font-semibold text-white hover:bg-primary-hover shadow-sm transition-colors"
       >
         Submit Staff Application for Approval

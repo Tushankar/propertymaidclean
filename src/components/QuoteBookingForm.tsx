@@ -9,8 +9,7 @@ import {
   type QuoteFormValues,
   type StubSubmissionResult,
 } from "@/lib/form-handlers";
-import { createId, submitBookingStub } from "@/lib/browser-utils";
-import { computeBookingEstimate } from "@/data/cms-schema";
+import { submitBooking } from "@/app/actions/public";
 import { useCms } from "./CmsProvider";
 import { useSite } from "./Site";
 import { toast } from "@/lib/toast";
@@ -235,7 +234,7 @@ export function QuoteBookingForm({
   compact?: boolean;
   idPrefix?: string;
 }) {
-  const { data, addBooking } = useCms();
+  const { data } = useCms();
   const site = useSite();
   const initialService =
     data.services.find((s) => s.slug === defaultService)?.title ??
@@ -321,37 +320,30 @@ export function QuoteBookingForm({
     try {
       const res = await submitQuoteRequest(parsed.data, site);
       const svc = data.services.find((s) => s.title === parsed.data.service);
-      const est = computeBookingEstimate(svc, 3, parsed.data.extras.length);
-      const booking = {
-        id: createId("bk"),
-        reference: `PMC-${Math.random().toString(36).slice(2, 7).toUpperCase()}`,
-        createdAt: new Date().toISOString(),
-        status: "new" as const,
+      const saved = await submitBooking({
+        source: "get-quote",
         assignedCleanerId: null,
-        source: "get-quote" as const,
         postcode: parsed.data.postcode,
         areaName: parsed.data.postcode,
-        serviceSlug: svc?.slug ?? "regular-cleaning",
-        serviceTitle: parsed.data.service,
+        serviceSlug: svc?.slug ?? "",
         propertyType: parsed.data.propertyType,
-        bedrooms: parsed.data.bedrooms ?? "2",
-        bathrooms: parsed.data.bathrooms ?? "1",
+        bedrooms: parsed.data.bedrooms ?? "",
+        bathrooms: parsed.data.bathrooms ?? "",
         frequency: parsed.data.frequency,
         estimatedHours: 3,
         preferredDate: parsed.data.preferredDate ?? "",
         timeSlot: parsed.data.preferredTime,
         extras: parsed.data.extras,
-        estimateSummary: `${est.headline} — ${est.breakdown}`,
-        estimateAmountGbp: est.amountGbp,
-        estimateIsCustomQuote: est.isCustomQuote,
         customerName: parsed.data.fullName,
         customerEmail: parsed.data.email,
         customerPhone: parsed.data.phone,
         addressLine: "",
         notes: parsed.data.notes ?? "",
-      };
-      await submitBookingStub(booking);
-      addBooking(booking);
+      }).catch(() => null);
+      if (!saved?.ok) {
+        toast.error(saved?.error ?? "We could not send your request. Please call or WhatsApp us.");
+        return;
+      }
       setResult(res);
     } finally {
       setSubmitting(false);
@@ -411,9 +403,9 @@ export function QuoteBookingForm({
     return (
       <div ref={resultRef} tabIndex={-1} className="mx-auto max-w-2xl scroll-mt-28 space-y-5 text-left">
         <div>
-          <h3 className="text-2xl font-bold text-foreground">One more step: send your request</h3>
+          <h3 className="text-2xl font-bold text-foreground">We have your request</h3>
           <p className="mt-2 text-sm text-muted">
-            We have not received it yet. Send it to us by WhatsApp or email below.
+            We will reply with your quote. To hear back sooner, you can also message us below.
           </p>
         </div>
 

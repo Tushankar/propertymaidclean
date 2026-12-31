@@ -41,7 +41,7 @@ import {
   BOOKING_TIME_SLOTS,
   type BookingRecord,
 } from "@/data/professionals";
-import { createId, submitBookingStub } from "@/lib/browser-utils";
+import { submitBooking } from "@/app/actions/public";
 import { buildWhatsAppUrl } from "@/data/site";
 import { useSite } from "./Site";
 import { toast } from "@/lib/toast";
@@ -211,7 +211,7 @@ function StepperControl({
 }
 
 export function BookingWizard() {
-  const { data, addBooking } = useCms();
+  const { data } = useCms();
   const site = useSite();
   const searchParams = useSearchParams();
   const todayIso = useSyncExternalStore(
@@ -248,6 +248,7 @@ export function BookingWizard() {
   const [notes, setNotes] = useState("");
 
   const [confirmed, setConfirmed] = useState<BookingRecord | null>(null);
+  const [sending, setSending] = useState(false);
 
   const upcomingDays = useMemo(() => buildUpcomingDays(todayIso, 14), [todayIso]);
 
@@ -333,18 +334,13 @@ export function BookingWizard() {
       return;
     }
 
-    const reference = `PMC-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
-    const booking: BookingRecord = {
-      id: createId("bk"),
-      reference,
-      createdAt: new Date().toISOString(),
-      status: "new",
-      assignedCleanerId: preferredCleanerId || null,
+    setSending(true);
+    const result = await submitBooking({
       source: "book-wizard",
-      postcode: postcode.trim(),
+      assignedCleanerId: preferredCleanerId || null,
+      postcode,
       areaName,
       serviceSlug: selectedService.slug,
-      serviceTitle: selectedService.title,
       propertyType,
       bedrooms: bedroomsLabel,
       bathrooms: bathroomsLabel,
@@ -353,19 +349,18 @@ export function BookingWizard() {
       preferredDate,
       timeSlot,
       extras,
-      estimateSummary: `${estimate.headline} — ${estimate.breakdown}`,
-      estimateAmountGbp: estimate.amountGbp,
-      estimateIsCustomQuote: estimate.isCustomQuote,
-      customerName: customerName.trim(),
-      customerEmail: customerEmail.trim(),
-      customerPhone: customerPhone.trim(),
-      addressLine: addressLine.trim(),
-      notes: notes.trim(),
-    };
-
-    await submitBookingStub(booking);
-    addBooking(booking);
-    setConfirmed(booking);
+      customerName,
+      customerEmail,
+      customerPhone,
+      addressLine,
+      notes,
+    }).catch(() => null);
+    setSending(false);
+    if (!result?.ok) {
+      toast.error(result?.error ?? "We could not send your request. Please call or WhatsApp us.");
+      return;
+    }
+    setConfirmed(result.record);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -412,11 +407,8 @@ export function BookingWizard() {
               We&apos;ve got your booking request!
             </h2>
             <p className="text-sm text-muted mt-1">
-              No payment was taken today. Your request is saved in{" "}
-              <Link href="/admin" className="font-semibold text-primary underline">
-                /admin → Bookings
-              </Link>{" "}
-              (local preview storage). Send it directly to {data.site.shortName} below:
+              It has reached our team and we will be in touch to confirm it. No payment was taken
+              today. To hear back sooner, you can also message us:
             </p>
           </div>
         </div>
@@ -457,12 +449,6 @@ export function BookingWizard() {
             <ClipboardCopy className="w-4 h-4" aria-hidden="true" />
             Copy summary
           </button>
-          <Link
-            href="/admin"
-            className="inline-flex items-center gap-2 rounded-full border border-teal-light bg-surface-teal px-5 py-3 text-sm font-semibold text-teal hover:bg-teal hover:text-white transition-colors"
-          >
-            View in Admin →
-          </Link>
         </div>
 
         <button
@@ -1276,10 +1262,11 @@ export function BookingWizard() {
               <button
                 type="button"
                 onClick={handleConfirm}
+                disabled={sending}
                 className="inline-flex items-center gap-2 rounded-full bg-primary px-8 py-3 text-sm font-semibold text-white hover:bg-primary-hover shadow-sm transition-colors"
               >
                 <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
-                Request Booking
+                {sending ? "Sending…" : "Request Booking"}
               </button>
             )}
           </div>
