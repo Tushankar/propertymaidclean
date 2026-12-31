@@ -7,77 +7,12 @@ import { Badge, Drawer, Empty, PageHead, Panel, ViewDetails, openOnArrival } fro
 import { DEMO } from "@/lib/demo/flag";
 import { SAMPLE_CHATS, type Chat } from "@/lib/demo/sample-data";
 import { useTraffic } from "./Traffic";
+import { BarList, ChartTable, ColumnChart, PRIMARY, lastWeeks, shortDate as dayMonth, weeksAgo } from "./viz";
 
 const WEEKS = 8;
-const WEEK_MS = 7 * 86_400_000;
-
-const shortDate = (time: number) =>
-  new Date(time).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 
 export const initials = (name: string) =>
   name.split(/\s+/).slice(0, 2).map((word) => word[0]).join("").toUpperCase();
-
-/** One series, so one colour and no legend. The exact figure shows on hover or focus. */
-function WeekChart({ weeks }: { weeks: { label: string; count: number }[] }) {
-  const top = Math.max(4, Math.ceil(Math.max(...weeks.map((w) => w.count)) / 4) * 4);
-  return (
-    <figure>
-      <div className="adm-chart" aria-hidden="true">
-        {[top, top / 2, 0].map((tick) => (
-          <div key={tick} className="adm-chart-line" style={{ bottom: `${(tick / top) * 100}%` }}>
-            <span>{tick}</span>
-          </div>
-        ))}
-        <div className="adm-chart-cols">
-          {weeks.map((week, i) => (
-            <div key={week.label} className="adm-chart-col" tabIndex={0}>
-              <span className="adm-chart-tip">
-                Week of {week.label}: {week.count} booking{week.count === 1 ? "" : "s"}
-              </span>
-              {i === weeks.length - 1 && <b>{week.count}</b>}
-              <i style={{ height: `${(week.count / top) * 100}%` }} />
-            </div>
-          ))}
-        </div>
-      </div>
-      <div className="adm-chart-axis" aria-hidden="true">
-        {weeks.map((week) => (
-          <span key={week.label}>{week.label}</span>
-        ))}
-      </div>
-      <table className="sr-only">
-        <caption>Bookings per week</caption>
-        <tbody>
-          {weeks.map((week) => (
-            <tr key={week.label}>
-              <th>Week of {week.label}</th>
-              <td>{week.count}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </figure>
-  );
-}
-
-function Bars({ rows }: { rows: { label: string; count: number }[] }) {
-  const top = Math.max(1, ...rows.map((r) => r.count));
-  return (
-    <ul className="space-y-3.5">
-      {rows.map((row) => (
-        <li key={row.label}>
-          <div className="mb-1.5 flex justify-between gap-3">
-            <span className="truncate">{row.label}</span>
-            <span className="font-semibold tabular-nums">{row.count}</span>
-          </div>
-          <div className="adm-bar">
-            <i style={{ width: `${(row.count / top) * 100}%` }} />
-          </div>
-        </li>
-      ))}
-    </ul>
-  );
-}
 
 /** A dashboard column that stays in view while the taller column beside it scrolls. */
 function StickyColumn({ children }: { children: ReactNode }) {
@@ -108,16 +43,15 @@ export function Dashboard({ go }: { go: (tab: "bookings" | "enquiries" | "staff"
   // Read once, so the figures do not move between renders.
   const [now] = useState(() => Date.now());
 
-  const weekOf = (iso: string) => Math.floor((now - new Date(iso).getTime()) / WEEK_MS);
-  const weeks = Array.from({ length: WEEKS }, (_, i) => {
-    const back = WEEKS - 1 - i;
-    return {
-      label: shortDate(now - (back + 1) * WEEK_MS + 86_400_000),
-      count: data.bookings.filter((b) => weekOf(b.createdAt) === back).length,
-    };
-  });
-  const thisWeek = weeks[WEEKS - 1].count;
-  const lastWeek = weeks[WEEKS - 2].count;
+  const weekOf = (iso: string) => weeksAgo(iso, now);
+  const weeks = lastWeeks(WEEKS, now).map((week) => ({
+    key: week.label,
+    label: week.label,
+    title: week.title,
+    values: [data.bookings.filter((b) => weekOf(b.createdAt) === week.back).length],
+  }));
+  const thisWeek = weeks[WEEKS - 1].values[0];
+  const lastWeek = weeks[WEEKS - 2].values[0];
 
   const booked = data.bookings.filter(
     (b) => b.status !== "cancelled" && b.status !== "new" && weekOf(b.createdAt) < 4
@@ -177,7 +111,14 @@ export function Dashboard({ go }: { go: (tab: "bookings" | "enquiries" | "staff"
       <div className="adm-grid adm-grid--main">
         <StickyColumn>
           <Panel title="Bookings per week">
-            {data.bookings.length ? <WeekChart weeks={weeks} /> : <Empty title="No bookings yet" text="The chart fills in as bookings arrive." />}
+            {data.bookings.length ? (
+              <>
+                <ColumnChart label="Bookings by week" points={weeks} series={[{ name: "Bookings", color: PRIMARY }]} />
+                <ChartTable head={["Week", "Bookings"]} rows={[...weeks].reverse().map((w) => [w.title, w.values[0]])} />
+              </>
+            ) : (
+              <Empty title="No bookings yet" text="The chart fills in as bookings arrive." />
+            )}
           </Panel>
           <Panel
             title="Recent bookings"
@@ -233,7 +174,7 @@ export function Dashboard({ go }: { go: (tab: "bookings" | "enquiries" | "staff"
                         <span className="adm-cell-title">{b.customerName}</span>
                         <span className="adm-cell-sub truncate">{b.serviceTitle}, {b.areaName}</span>
                       </span>
-                      <span className="adm-cell-sub">{shortDate(new Date(b.preferredDate).getTime())}</span>
+                      <span className="adm-cell-sub">{dayMonth(new Date(b.preferredDate).getTime())}</span>
                     </button>
                   </li>
                 ))}
@@ -264,7 +205,7 @@ export function Dashboard({ go }: { go: (tab: "bookings" | "enquiries" | "staff"
                         <span className="adm-cell-title">{e.name}</span>
                         <span className="adm-cell-sub truncate">{e.message}</span>
                       </span>
-                      <span className="adm-cell-sub">{shortDate(new Date(e.createdAt).getTime())}</span>
+                      <span className="adm-cell-sub">{dayMonth(new Date(e.createdAt).getTime())}</span>
                     </button>
                   </li>
                 ))}
@@ -275,7 +216,7 @@ export function Dashboard({ go }: { go: (tab: "bookings" | "enquiries" | "staff"
 
         <StickyColumn>
           <Panel title="Bookings by service">
-            {byService.length ? <Bars rows={byService} /> : <Empty title="Nothing to compare yet" text="Services appear once booked." />}
+            {byService.length ? <BarList rows={byService.map((r) => ({ label: r.label, value: r.count, muted: r.count === 0 }))} /> : <Empty title="Nothing to compare yet" text="Services appear once booked." />}
           </Panel>
           <Panel title="Bookings by status" flush>
             <ul className="adm-rows">

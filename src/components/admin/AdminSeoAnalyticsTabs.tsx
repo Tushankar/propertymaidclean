@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { BarChart3, Check, Copy, Download, Globe, Sparkles } from "lucide-react";
+import { Check, Copy, Download, Globe, Sparkles } from "lucide-react";
 import { useCms } from "../CmsProvider";
 import type { SeoPageConfig } from "@/data/cms-schema";
 import { SITE } from "@/data/site";
@@ -12,6 +12,8 @@ import { toast } from "@/lib/toast";
 import { DEMO } from "@/lib/demo/flag";
 import { ConversionFunnel, LeadsChart } from "./AdminCharts";
 import { TrafficPanels, useTraffic } from "./Traffic";
+import { Empty, Panel } from "./kit";
+import { BarList } from "./viz";
 
 export function AdminSeoAiTab({ onToast }: { onToast: (msg: string) => void }) {
   const { data, upsertSeoPage, updateAiVisibility } = useCms();
@@ -366,7 +368,7 @@ export function AdminAnalyticsTab() {
       const label = svc?.shortTitle ?? b.serviceTitle;
       counts.set(label, (counts.get(label) ?? 0) + 1);
     }
-    return Array.from(counts.entries());
+    return Array.from(counts.entries()).sort((a, b) => b[1] - a[1]);
   }, [data.bookings, data.services]);
 
   const bookingsByStatus = useMemo(() => {
@@ -376,9 +378,6 @@ export function AdminAnalyticsTab() {
       count: data.bookings.filter((b) => b.status === st).length,
     }));
   }, [data.bookings]);
-
-  const maxSvc = Math.max(1, ...bookingsByService.map(([, c]) => c));
-  const maxSt = Math.max(1, ...bookingsByStatus.map((s) => s.count));
 
   const publishedBlogs = data.blogPosts.filter((b) => b.published).length;
   const draftBlogs = data.blogPosts.length - publishedBlogs;
@@ -440,59 +439,35 @@ export function AdminAnalyticsTab() {
       <LeadsChart />
       <ConversionFunnel />
 
-      {/* Live Bar Charts */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="adm-card space-y-4">
-          <div className="flex items-center gap-2">
-            <BarChart3 className="w-5 h-5 text-primary" aria-hidden="true" />
-            <h3 className="font-bold text-foreground">Bookings by Service</h3>
-          </div>
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
+        <Panel title="Bookings by service">
           {data.bookings.length === 0 ? (
-            <p className="text-xs text-muted py-8 text-center rounded-xl bg-surface border border-dashed border-border">
-              No bookings yet.
-            </p>
+            <Empty title="No bookings yet" text="Services are compared once bookings arrive." />
           ) : (
-            <div className="space-y-3">
-              {bookingsByService.map(([label, count]) => (
-                <div key={label} className="adm-field">
-                  <div className="flex justify-between text-xs">
-                    <span className="font-medium text-foreground">{label}</span>
-                    <span className="font-bold text-primary">{count}</span>
-                  </div>
-                  <div className="h-2.5 w-full rounded-full bg-surface overflow-hidden">
-                    <div
-                      className="h-full rounded-full bg-primary transition-all"
-                      style={{ width: `${(count / maxSvc) * 100}%` }}
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
+            <BarList
+              rows={bookingsByService.map(([label, count]) => ({
+                label,
+                value: count,
+                share: `${Math.round((count / data.bookings.length) * 100)}%`,
+                muted: count === 0,
+              }))}
+            />
           )}
-        </div>
-
-        <div className="adm-card space-y-4">
-          <div className="flex items-center gap-2">
-            <BarChart3 className="w-5 h-5 text-teal" aria-hidden="true" />
-            <h3 className="font-bold text-foreground">Bookings by Status</h3>
-          </div>
-          <div className="space-y-3">
-            {bookingsByStatus.map((item) => (
-              <div key={item.status} className="adm-field">
-                <div className="flex justify-between text-xs">
-                  <span className="font-medium capitalize text-foreground">{item.status}</span>
-                  <span className="font-bold text-teal">{item.count}</span>
-                </div>
-                <div className="h-2.5 w-full rounded-full bg-surface overflow-hidden">
-                  <div
-                    className="h-full rounded-full bg-teal transition-all"
-                    style={{ width: `${(item.count / maxSt) * 100}%` }}
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
+        </Panel>
+        <Panel title="Bookings by status">
+          {data.bookings.length === 0 ? (
+            <Empty title="No bookings yet" text="Statuses are counted once bookings arrive." />
+          ) : (
+            <BarList
+              rows={bookingsByStatus.map((item) => ({
+                label: item.status[0].toUpperCase() + item.status.slice(1),
+                value: item.count,
+                share: `${Math.round((item.count / data.bookings.length) * 100)}%`,
+                muted: item.status === "cancelled" || item.count === 0,
+              }))}
+            />
+          )}
+        </Panel>
       </div>
 
       {/* Content & Readiness metrics */}
