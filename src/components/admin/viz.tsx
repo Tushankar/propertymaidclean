@@ -2,7 +2,9 @@
 
 /** The parts every admin chart is built from. Styles are the `.viz-` rules in admin.css. */
 
-import { useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { useId, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { ArrowDownRight, ArrowUpRight, Download } from "lucide-react";
+import { downloadTextFile } from "@/lib/browser-utils";
 
 // Checked together for colour-blind separation and contrast on white.
 export const PRIMARY = "#C01F6F";
@@ -43,6 +45,20 @@ function scale(max: number) {
   return { top, ticks: Array.from({ length: top / step + 1 }, (_, i) => i * step) };
 }
 
+/** The change against the period before. Nothing is shown when there is no earlier figure. */
+export function Delta({ now, before, period }: { now: number; before: number; period: string }) {
+  if (before <= 0) return null;
+  const change = Math.round(((now - before) / before) * 100);
+  const Arrow = change < 0 ? ArrowDownRight : ArrowUpRight;
+  return (
+    <span className="viz-delta" data-trend={change < 0 ? "down" : change > 0 ? "up" : "flat"} title={`${before.toLocaleString("en-GB")} in the ${period} before`}>
+      {change !== 0 && <Arrow size={13} aria-hidden="true" />}
+      {change > 0 ? "+" : ""}
+      {change}%<span className="sr-only"> compared with the {period} before</span>
+    </span>
+  );
+}
+
 /** The headline totals above a chart. A colour marks which series a total belongs to. */
 export function Figures({ items }: { items: { label: string; value: ReactNode; color?: string }[] }) {
   return (
@@ -74,6 +90,7 @@ function Plot({
   points,
   max,
   xLabels,
+  edges = false,
   readout,
   children,
 }: {
@@ -82,22 +99,28 @@ function Plot({
   max: number;
   /** Which points are named under the axis. */
   xLabels: number[];
-  readout: (i: number) => { name: string; value: number; color: string }[];
+  /** A line runs from one edge to the other; columns sit in the middle of their slots. */
+  edges?: boolean;
+  readout: (i: number) => { name: string; value: number; color?: string }[];
   children: (top: number, active: number | null) => ReactNode;
 }) {
   const [active, setActive] = useState<number | null>(null);
   const { top, ticks } = scale(max);
   const count = points.length;
-  const centre = (i: number) => ((i + 0.5) / count) * 100;
+  const place = (i: number) => (edges ? (i / (count - 1)) * 100 : ((i + 0.5) / count) * 100);
+  const clamp = (i: number) => Math.min(count - 1, Math.max(0, i));
+  // The range can change under the pointer, so an old position is checked again.
+  const shown = active === null ? null : clamp(active);
 
   function point(e: PointerEvent<HTMLDivElement>) {
     const box = e.currentTarget.getBoundingClientRect();
-    setActive(Math.min(count - 1, Math.max(0, Math.floor(((e.clientX - box.left) / box.width) * count))));
+    const share = (e.clientX - box.left) / box.width;
+    setActive(clamp(edges ? Math.round(share * (count - 1)) : Math.floor(share * count)));
   }
 
   function step(e: KeyboardEvent) {
     if (e.key === "Escape") return setActive(null);
-    const from = active ?? count - 1;
+    const from = shown ?? count - 1;
     const to =
       e.key === "ArrowLeft" ? from - 1
       : e.key === "ArrowRight" ? from + 1
@@ -106,7 +129,7 @@ function Plot({
       : null;
     if (to === null) return;
     e.preventDefault();
-    setActive(Math.min(count - 1, Math.max(0, to)));
+    setActive(clamp(to));
   }
 
   return (
@@ -124,21 +147,21 @@ function Plot({
         onKeyDown={step}
       >
         {ticks.map((tick) => (
-          <div key={tick} className="viz-grid" data-base={tick === 0 || undefined} style={{ bottom: `${(tick / top) * 100}%` }}>
-            <span aria-hidden="true">{tick}</span>
+          <div key={tick} className="viz-grid" style={{ bottom: `${(tick / top) * 100}%` }}>
+            <span aria-hidden="true">{tick.toLocaleString("en-GB")}</span>
           </div>
         ))}
-        {children(top, active)}
+        {children(top, shown)}
         <div aria-live="polite">
           {/* Beside the point, on whichever side has room, so the mark stays visible. */}
-          {active !== null && (
-            <div className="viz-tip" data-side={centre(active) > 50 ? "left" : "right"} style={{ left: `${centre(active)}%` }}>
-              <p>{points[active].title}</p>
-              {readout(active).map((row) => (
+          {shown !== null && (
+            <div className="viz-tip" data-side={place(shown) > 50 ? "left" : "right"} style={{ left: `${place(shown)}%` }}>
+              <p>{points[shown].title}</p>
+              {readout(shown).map((row) => (
                 <p key={row.name}>
                   <i style={{ background: row.color }} aria-hidden="true" />
                   <span>{row.name}</span>
-                  <b>{row.value}</b>
+                  <b>{row.value.toLocaleString("en-GB")}</b>
                 </p>
               ))}
             </div>
@@ -152,8 +175,8 @@ function Plot({
             // Every other label gives way on a narrow screen, keeping the latest.
             data-minor={(xLabels.length - 1 - n) % 2 === 1 || undefined}
             style={{
-              left: `${centre(i)}%`,
-              transform: `translateX(-${centre(i) < 4 ? centre(i) : centre(i) > 96 ? centre(i) : 50}%)`,
+              left: `${place(i)}%`,
+              transform: `translateX(-${place(i) < 4 || place(i) > 96 ? place(i) : 50}%)`,
             }}
           >
             {points[i].label}
@@ -164,7 +187,7 @@ function Plot({
   );
 }
 
-/** Columns, stacked when there is more than one series. The latest total is labelled. */
+/** Columns, stacked when there is more than one series. */
 export function ColumnChart({
   label,
   points,
@@ -187,7 +210,6 @@ export function ColumnChart({
         <div className="viz-cols">
           {points.map((p, i) => (
             <div key={p.key} className="viz-col" data-active={active === i || undefined}>
-              {i === points.length - 1 && totals[i] > 0 && <b style={{ bottom: `${(totals[i] / top) * 100}%` }}>{totals[i]}</b>}
               <div className="viz-stack" style={{ height: `${(totals[i] / top) * 100}%` }}>
                 {p.values.map(
                   (value, n) => value > 0 && <i key={series[n].name} style={{ flexGrow: value, background: series[n].color }} />
@@ -201,44 +223,54 @@ export function ColumnChart({
   );
 }
 
-/** One series over time, as a line with a soft fill. */
+/** One series over days, as a line with a fading fill. The last day is still under way, so its stretch is dashed. */
 export function TrendChart({
   label,
   points,
   name,
-  color = PRIMARY,
 }: {
   label: string;
-  points: (Point & { value: number; extra?: { name: string; value: number } })[];
+  points: (Point & { value: number })[];
   name: string;
-  color?: string;
 }) {
+  const gradient = useId();
   const count = points.length;
-  const x = (i: number) => ((i + 0.5) / count) * 100;
+  const x = (i: number) => (i / (count - 1)) * 100;
+  // A week names every day; a month names five, evenly spaced.
+  const xLabels =
+    count <= 8 ? points.map((_, i) => i) : [0, 1, 2, 3, 4].map((n) => Math.round((n * (count - 1)) / 4));
   return (
     <Plot
       label={label}
       points={points}
       max={Math.max(...points.map((p) => p.value))}
-      // Five dates, evenly spaced, from the first day to today.
-      xLabels={[0, 1, 2, 3, 4].map((n) => Math.round((n * (count - 1)) / 4))}
-      readout={(i) => {
-        const { value, extra } = points[i];
-        return [{ name, value, color }, ...(extra ? [{ ...extra, color: "transparent" }] : [])];
-      }}
+      xLabels={xLabels}
+      edges
+      readout={(i) => [{ name, value: points[i].value, color: PRIMARY }]}
     >
       {(top, active) => {
         const y = (value: number) => 100 - (value / top) * 100;
-        const line = points.map((p, i) => `${i ? "L" : "M"}${x(i)},${y(p.value)}`).join("");
-        const marked = active ?? count - 1;
+        const path = points.map((p, i) => `${i ? "L" : "M"}${x(i)},${y(p.value)}`);
+        const stroke = { fill: "none", stroke: PRIMARY, strokeWidth: 2, strokeLinejoin: "round", vectorEffect: "non-scaling-stroke" } as const;
         return (
           <>
             <svg className="viz-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-              <path d={`${line}L${x(count - 1)},100L${x(0)},100Z`} fill={color} opacity="0.09" />
-              <path d={line} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+              <defs>
+                <linearGradient id={gradient} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor={PRIMARY} stopOpacity="0.2" />
+                  <stop offset="100%" stopColor={PRIMARY} stopOpacity="0" />
+                </linearGradient>
+              </defs>
+              <path d={`${path.join("")}L100,100L0,100Z`} fill={`url(#${gradient})`} />
+              <path d={path.slice(0, -1).join("")} {...stroke} />
+              <path d={`M${x(count - 2)},${y(points[count - 2].value)}L100,${y(points[count - 1].value)}`} {...stroke} strokeDasharray="4 4" />
             </svg>
-            {active !== null && <div className="viz-cross" style={{ left: `${x(active)}%` }} />}
-            <span className="viz-dot" style={{ left: `${x(marked)}%`, top: `${y(points[marked].value)}%`, background: color }} />
+            {active !== null && (
+              <>
+                <div className="viz-cross" style={{ left: `${x(active)}%` }} />
+                <span className="viz-dot" style={{ left: `${x(active)}%`, top: `${y(points[active].value)}%`, background: PRIMARY }} />
+              </>
+            )}
           </>
         );
       }}
@@ -246,62 +278,64 @@ export function TrendChart({
   );
 }
 
-/** Ranked or ordered rows: name, bar and figure lined up in columns. */
+/** Rows with a bar behind each name, so the name, its size and its figure read as one line. */
 export function BarList({
+  head,
   rows,
   max,
 }: {
-  rows: { label: string; value: number; share?: string; detail?: string; muted?: boolean }[];
+  /** Column names, for the name and the figure. */
+  head?: [string, string];
+  rows: { label: string; value: number; share?: string }[];
   /** What a full bar stands for. The largest row when not given. */
   max?: number;
 }) {
   const full = max ?? Math.max(1, ...rows.map((r) => r.value));
   return (
-    <ul className="viz-bars">
-      {rows.map((row) => (
-        <li key={row.label} data-muted={row.muted || undefined}>
-          <span className="viz-bars-label">
-            {row.label}
-            {row.detail && <small>{row.detail}</small>}
-          </span>
-          <span className="viz-bars-track" aria-hidden="true">
-            <i style={{ width: `${(row.value / full) * 100}%` }} />
-          </span>
-          <span className="viz-bars-value">
-            {row.value.toLocaleString("en-GB")}
+    <div className="viz-list">
+      {head && (
+        <p className="viz-list-head" aria-hidden="true">
+          <span>{head[0]}</span>
+          <span>{head[1]}</span>
+        </p>
+      )}
+      <ul>
+        {rows.map((row) => (
+          <li key={row.label}>
+            <span className="viz-list-name">
+              <i style={{ width: `${(row.value / full) * 100}%` }} aria-hidden="true" />
+              <span title={row.label}>{row.label}</span>
+            </span>
+            <b>{row.value.toLocaleString("en-GB")}</b>
             {row.share && <small>{row.share}</small>}
-          </span>
-        </li>
-      ))}
-    </ul>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
-/** The same figures as numbers, closed until asked for. */
-export function ChartTable({ head, rows }: { head: string[]; rows: (string | number)[][] }) {
+/** A chart's figures: read out to screen readers, and downloadable by anyone. */
+export function ChartData({ file, head, rows }: { file: string; head: string[]; rows: (string | number)[][] }) {
+  const csv = [head, ...rows].map((row) => row.map((cell) => `"${String(cell).replaceAll('"', '""')}"`).join(",")).join("\r\n");
   return (
-    <details className="viz-data">
-      <summary>View data table</summary>
-      <div className="adm-table-wrap">
-        <table className="adm-table">
+    <>
+      <button type="button" className="viz-export" onClick={() => downloadTextFile(file, csv, "text/csv")}>
+        <Download size={14} aria-hidden="true" /> CSV
+      </button>
+      {/* A table ignores the size limit that hides it, so it sits in a block that obeys. */}
+      <div className="sr-only">
+        <table>
           <thead>
-            <tr>
-              {head.map((cell, i) => (
-                <th key={cell} className={i ? "is-end" : undefined}>{cell}</th>
-              ))}
-            </tr>
+            <tr>{head.map((cell) => <th key={cell}>{cell}</th>)}</tr>
           </thead>
           <tbody>
             {rows.map((row) => (
-              <tr key={row[0]}>
-                {row.map((cell, i) => (
-                  <td key={head[i]} className={i ? "is-end" : undefined}>{cell}</td>
-                ))}
-              </tr>
+              <tr key={row[0]}>{row.map((cell, i) => <td key={head[i]}>{cell}</td>)}</tr>
             ))}
           </tbody>
         </table>
       </div>
-    </details>
+    </>
   );
 }

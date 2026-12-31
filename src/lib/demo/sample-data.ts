@@ -176,6 +176,7 @@ export function sampleTraffic(): Traffic {
   const views = days.reduce((sum, d) => sum + d.views, 0);
   const share = (part: number) => Math.round(views * part);
   return {
+    previous: { visitors: 871, views: 2390 },
     days,
     views,
     visitors: days.reduce((sum, d) => sum + d.visitors, 0),

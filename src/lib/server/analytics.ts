@@ -39,6 +39,8 @@ export async function recordView(input: {
 export interface Traffic {
   visitors: number;
   views: number;
+  /** The same totals for the 30 days before, to compare with. */
+  previous: { visitors: number; views: number };
   days: { day: string; visitors: number; views: number }[];
   pages: { label: string; views: number }[];
   referrers: { label: string; visitors: number }[];
@@ -63,7 +65,13 @@ export async function readTraffic(): Promise<Traffic> {
     `SELECT referrer AS label, count(DISTINCT (day, visitor))::int AS visitors FROM page_views
      WHERE ${SINCE} AND referrer <> '' GROUP BY referrer ORDER BY visitors DESC, referrer LIMIT 8`
   );
+  const [previous] = await db<{ visitors: number; views: number }>(
+    `SELECT coalesce(sum(visitors), 0)::int AS visitors, coalesce(sum(views), 0)::int AS views
+     FROM (SELECT count(DISTINCT visitor) AS visitors, sum(views) AS views FROM page_views
+           WHERE day > CURRENT_DATE - 60 AND day <= CURRENT_DATE - 30 GROUP BY day) AS d`
+  );
   return {
+    previous,
     days,
     pages,
     referrers,

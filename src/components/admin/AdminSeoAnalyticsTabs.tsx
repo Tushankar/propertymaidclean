@@ -358,7 +358,6 @@ export function AdminSeoAiTab({ onToast }: { onToast: (msg: string) => void }) {
 export function AdminAnalyticsTab() {
   const { data } = useCms();
   const traffic = useTraffic();
-  const counted = traffic && traffic !== "error" ? traffic : null;
 
   const bookingsByService = useMemo(() => {
     const counts = new Map<string, number>();
@@ -385,73 +384,42 @@ export function AdminAnalyticsTab() {
   const placeholderCleaners = data.cleaners.filter((c) => c.isPlaceholder).length;
   const pricedServices = data.services.filter((s) => !s.isCustomQuoteOnly).length;
 
-  const totalLeads = data.enquiries.length + data.bookings.length;
-  const bookingSharePct =
-    totalLeads > 0 ? Math.round((data.bookings.length / totalLeads) * 100) : null;
-
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="adm-title">Analytics &amp; Operational Metrics</h1>
+        <h1 className="adm-title">Analytics</h1>
         <p className="adm-sub">
           {DEMO
-            ? "Website visitors and the enquiries they sent. This preview shows sample figures."
-            : "Website visitors and the enquiries they sent. Every figure is counted, none are estimated."}
+            ? "Visitors, requests and bookings. This preview shows sample figures."
+            : "Visitors, requests and bookings. Every figure is counted, none are estimated."}
         </p>
-      </div>
-
-      {/* KPI cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="adm-card">
-          <p className="adm-label">Visitors (30 days)</p>
-          <p className="text-3xl font-bold text-foreground mt-1">{counted ? counted.visitors : "—"}</p>
-          <p className="text-[11px] text-muted-light mt-0.5">
-            {counted ? `${counted.views} page views` : "Loading"}
-          </p>
-        </div>
-        <div className="adm-card">
-          <p className="adm-label">Contact Enquiries</p>
-          <p className="text-3xl font-bold text-foreground mt-1">{data.enquiries.length}</p>
-          <p className="text-[11px] text-primary mt-0.5">
-            {data.enquiries.filter((e) => e.status === "new").length} awaiting reply
-          </p>
-        </div>
-        <div className="adm-card">
-          <p className="adm-label">Bookings / Quotes</p>
-          <p className="text-3xl font-bold text-foreground mt-1">{data.bookings.length}</p>
-          <p className="text-[11px] text-teal mt-0.5">
-            {data.bookings.filter((b) => b.status === "confirmed" || b.status === "assigned" || b.status === "completed").length} confirmed/active
-          </p>
-        </div>
-        <div className="adm-card">
-          <p className="adm-label">Booking Share of Leads</p>
-          <p className="text-3xl font-bold text-foreground mt-1">
-            {bookingSharePct !== null ? `${bookingSharePct}%` : "—"}
-          </p>
-          <p className="text-[11px] text-muted-light mt-0.5">
-            {totalLeads > 0 ? `${data.bookings.length} of ${totalLeads} leads` : "No leads yet"}
-          </p>
-        </div>
       </div>
 
       <TrafficPanels traffic={traffic} />
 
-      <LeadsChart />
-      <ConversionFunnel />
+      <div className="adm-grid adm-grid--main">
+        <LeadsChart />
+        <ConversionFunnel />
+      </div>
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
         <Panel title="Bookings by service">
           {data.bookings.length === 0 ? (
             <Empty title="No bookings yet" text="Services are compared once bookings arrive." />
           ) : (
-            <BarList
-              rows={bookingsByService.map(([label, count]) => ({
-                label,
-                value: count,
-                share: `${Math.round((count / data.bookings.length) * 100)}%`,
-                muted: count === 0,
-              }))}
-            />
+            <>
+              <BarList
+                head={["Service", "Bookings"]}
+                rows={bookingsByService
+                  .filter(([, count]) => count > 0)
+                  .map(([label, count]) => ({ label, value: count, share: `${Math.round((count / data.bookings.length) * 100)}%` }))}
+              />
+              {bookingsByService.some(([, count]) => count === 0) && (
+                <p className="viz-note">
+                  No bookings yet: {bookingsByService.filter(([, count]) => count === 0).map(([label]) => label).join(", ")}.
+                </p>
+              )}
+            </>
           )}
         </Panel>
         <Panel title="Bookings by status">
@@ -459,43 +427,35 @@ export function AdminAnalyticsTab() {
             <Empty title="No bookings yet" text="Statuses are counted once bookings arrive." />
           ) : (
             <BarList
+              head={["Status", "Bookings"]}
               rows={bookingsByStatus.map((item) => ({
                 label: item.status[0].toUpperCase() + item.status.slice(1),
                 value: item.count,
                 share: `${Math.round((item.count / data.bookings.length) * 100)}%`,
-                muted: item.status === "cancelled" || item.count === 0,
               }))}
             />
           )}
         </Panel>
       </div>
 
-      {/* Content & Readiness metrics */}
-      <div className="adm-card">
-        <h3 className="font-bold text-foreground mb-4">CMS Content Readiness (Live Counts)</h3>
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 text-center">
-          <div className="rounded-xl bg-surface p-4">
-            <p className="text-2xl font-bold text-primary">{pricedServices}/{data.services.length}</p>
-            <p className="text-xs text-muted mt-1">Services w/ Published Price</p>
-          </div>
-          <div className="rounded-xl bg-surface p-4">
-            <p className="text-2xl font-bold text-teal">{data.counties.length + data.towns.length}</p>
-            <p className="text-xs text-muted mt-1">County &amp; Town Pages</p>
-          </div>
-          <div className="rounded-xl bg-surface p-4">
-            <p className="adm-title">{publishedBlogs}</p>
-            <p className="text-xs text-muted mt-1">Published Blogs ({draftBlogs} drafts)</p>
-          </div>
-          <div className="rounded-xl bg-surface p-4">
-            <p className="adm-title">{migratedBlogs}/33</p>
-            <p className="text-xs text-muted mt-1">GrandRanker Migrated</p>
-          </div>
-          <div className="rounded-xl bg-surface p-4">
-            <p className="text-2xl font-bold text-amber-700">{placeholderCleaners}</p>
-            <p className="text-xs text-muted mt-1">Placeholder Cleaner Profiles</p>
-          </div>
-        </div>
-      </div>
+      <Panel title="Website content" flush>
+        <dl className="viz-facts">
+          {(
+            [
+              ["Services with a published price", `${pricedServices} of ${data.services.length}`],
+              ["County and town pages", data.counties.length + data.towns.length],
+              ["Published blog posts", `${publishedBlogs} (${draftBlogs} draft${draftBlogs === 1 ? "" : "s"})`],
+              ["GrandRanker posts moved over", `${migratedBlogs} of 33`],
+              ["Placeholder cleaner profiles", placeholderCleaners],
+            ] as const
+          ).map(([label, value]) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+        </dl>
+      </Panel>
     </div>
   );
 }

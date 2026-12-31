@@ -7,7 +7,7 @@ import { Badge, Drawer, Empty, PageHead, Panel, ViewDetails, openOnArrival } fro
 import { DEMO } from "@/lib/demo/flag";
 import { SAMPLE_CHATS, type Chat } from "@/lib/demo/sample-data";
 import { useTraffic } from "./Traffic";
-import { BarList, ChartTable, ColumnChart, PRIMARY, lastWeeks, shortDate as dayMonth, weeksAgo } from "./viz";
+import { BarList, ChartData, ColumnChart, PRIMARY, lastWeeks, shortDate as dayMonth, weeksAgo } from "./viz";
 
 const WEEKS = 8;
 
@@ -110,12 +110,16 @@ export function Dashboard({ go }: { go: (tab: "bookings" | "enquiries" | "staff"
 
       <div className="adm-grid adm-grid--main">
         <StickyColumn>
-          <Panel title="Bookings per week">
+          <Panel
+            title="Bookings per week"
+            actions={
+              data.bookings.length > 0 && (
+                <ChartData file="bookings-per-week.csv" head={["Week", "Bookings"]} rows={weeks.map((w) => [w.title, w.values[0]])} />
+              )
+            }
+          >
             {data.bookings.length ? (
-              <>
-                <ColumnChart label="Bookings by week" points={weeks} series={[{ name: "Bookings", color: PRIMARY }]} />
-                <ChartTable head={["Week", "Bookings"]} rows={[...weeks].reverse().map((w) => [w.title, w.values[0]])} />
-              </>
+              <ColumnChart label="Bookings by week" points={weeks} series={[{ name: "Bookings", color: PRIMARY }]} />
             ) : (
               <Empty title="No bookings yet" text="The chart fills in as bookings arrive." />
             )}
@@ -216,7 +220,7 @@ export function Dashboard({ go }: { go: (tab: "bookings" | "enquiries" | "staff"
 
         <StickyColumn>
           <Panel title="Bookings by service">
-            {byService.length ? <BarList rows={byService.map((r) => ({ label: r.label, value: r.count, muted: r.count === 0 }))} /> : <Empty title="Nothing to compare yet" text="Services appear once booked." />}
+            {byService.length ? <BarList head={["Service", "Bookings"]} rows={byService.map((r) => ({ label: r.label, value: r.count }))} /> : <Empty title="Nothing to compare yet" text="Services appear once booked." />}
           </Panel>
           <Panel title="Bookings by status" flush>
             <ul className="adm-rows">
