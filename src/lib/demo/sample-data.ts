@@ -32,9 +32,12 @@ const BOOKING_WEEKS = [7, 7, 6, 6, 6, 5, 5, 4, 4, 4, 4, 3, 3, 3, 2, 2, 2, 2, 2, 
 const email = (name: string) => `${name.toLowerCase().replace(/[^a-z]+/g, ".")}@example.com`;
 const phone = (n: number) => `07700 900${String(100 + n).slice(-3)}`;
 
+/** Which service each booking is for: regular and deep cleans are the most common. */
+const SERVICE_MIX = [0, 1, 2, 0, 3, 1, 0, 4, 5, 2, 0, 1, 4];
+
 export function sampleBookings(): BookingRecord[] {
   return BOOKING_WEEKS.map((week, i) => {
-    const [slug, title, amount] = SERVICES[(i * 5 + (i % 3 === 0 ? 0 : 1)) % SERVICES.length];
+    const [slug, title, amount] = SERVICES[SERVICE_MIX[i % SERVICE_MIX.length]];
     const name = PEOPLE[(i * 3) % PEOPLE.length];
     const status: BookingRecord["status"] =
       week >= 3 ? (i % 9 === 4 ? "cancelled" : "completed")
