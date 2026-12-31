@@ -1,6 +1,11 @@
 # Backend plan: Properties Maid Clean
 
-Status: **plan only. No backend has been built.** The website and admin run in the browser, and admin edits are saved in that browser's `localStorage`.
+Status: **first version built on 31 December 2026**; see the README for how to run it. It differs from the plan below:
+
+- Sign-in is built into the site (scrypt passwords, server sessions) instead of Supabase Auth, without two-step verification.
+- Content is stored as one JSON document per section, and photos in the database, instead of the tables and file storage in section 3.
+- Visitor figures are counted by the site itself instead of Plausible.
+- Not built yet: email alerts, Turnstile, redirects for changed slugs, audit log, GrandRanker article import.
 
 ## 1. What to use
 

@@ -2,13 +2,27 @@
 
 A modern, mobile-first **Next.js App Router (TypeScript + Tailwind CSS)** frontend website for **Properties Maid Clean Ltd** mirroring `https://propertiesmaidclean.co.uk`, with improved visual design, WCAG AA contrast, responsive mobile UX, sticky quick-action bar, Core Web Vitals optimization, and structured SEO metadata/JSON-LD.
 
-> **Frontend-only project:** No fake backend is simulated. Both the Quote/Booking form and the Contact form use real client-side `zod` validation and clearly stubbed async submit handlers in [`src/lib/form-handlers.ts`](src/lib/form-handlers.ts). On submit, users receive a formatted summary with one-click **WhatsApp** (`wa.me/447504825007`), **Email** (`mailto:propertiesmaidclean@gmail.com`), and **Copy Summary** actions.
+## Preview mode and live mode
 
----
+| | Preview (the default) | Live |
+| --- | --- | --- |
+| Turned on by | nothing to set | `DATABASE_URL`, or `DEMO_MODE=off` |
+| Admin sign-in | any password | real account, checked on the server |
+| Bookings, enquiries, applications | sample data, kept in the viewer's browser | stored in the database |
+| Admin edits | seen only in that browser | seen by every visitor |
+| Visitor figures | sample figures | counted by the site, without cookies |
 
-## Backend Plan
+The mode is fixed when the site is built, so redeploy after changing these variables.
 
-No backend is built yet. [`BACKEND_PLAN.md`](BACKEND_PLAN.md) sets out how it will handle every admin feature: database, sign-in, public forms, blog migration, SEO, analytics, data protection, build phases and the decisions the owner still needs to make.
+### Going live
+
+1. Create a Postgres database (Supabase, EU/UK region, works; use its connection pooler string).
+2. Set `DATABASE_URL`, `ADMIN_EMAIL` and `ADMIN_PASSWORD` (10 characters or more) on the host. See [`.env.example`](.env.example).
+3. Redeploy and sign in at `/admin`. The owner account is created on that first sign-in.
+
+To try live mode on your own computer, set `DEMO_MODE=off` in `.env.local`. It then uses an embedded database in `.data/`.
+
+Forgotten password: delete the row in the `users` table, set a new `ADMIN_PASSWORD`, and sign in again.
 
 ---
 
@@ -82,7 +96,7 @@ npm run start       # Serve production build locally
 | `/blog/end-of-tenancy-cleaning-cost-hertfordshire` | Mirrored | Full verbatim article |
 | `/blog/find-reliable-cleaner-buckinghamshire` | Mirrored | Full verbatim article |
 | `/blog/how-to-choose-cleaning-service` | Mirrored (Draft) | Present inside live bundle with `published: false`; kept with `noindex` + draft badge so nothing is lost |
-| `/contact` | Mirrored + Stubbed UI | Validated Contact form (stubbed), full phone/mobile/WhatsApp/email/address, cleaning & office hours notes, 9 counties, Why Us |
+| `/contact` | Mirrored + Working form | Validated Contact form, full phone/mobile/WhatsApp/email/address, cleaning & office hours notes, 9 counties, Why Us |
 | `/get-quote` | Mirrored + Replaced Embed | Accessible native Quote/Booking form (replaces blocked third-party Jobber iframe) with sidebar. Permanent redirect from `/quote` → `/get-quote`. (Dedicated multi-step booking wizard now lives at `/book`.) |
 | `/cleaning-london` | Mirrored | Full verbatim London copy, nearby areas, pricing, 9 services, reviews, 6 FAQs, inline quote form, links to 6 new London area pages |
 | `/cleaning-essex` | Mirrored | Full verbatim Essex copy |
@@ -107,8 +121,8 @@ npm run start       # Serve production build locally
 | --- | --- | --- |
 | `/professionals` | New Housekeep-style page | Filterable cleaner directory (area, service, search), vetting trust section (DBS / Right-to-Work / Insured / Allocated Cleaner), **4 clearly labelled placeholder profiles** (no invented names, ratings, or reviews), and Join as Cleaner CTA. Reflects live edits & newly approved staff from `/admin`. |
 | `/book` | New multi-step booking flow | Replaces Jotform! 4-step wizard (Area/Postcode → Service/Property/Frequency/Extras → Date/Time Slot/Cleaner Preference → Contact & Confirmation) with **instant price estimate calculated strictly from current published CMS prices**. Submits into local `/admin → Bookings` queue plus WhatsApp/Email/Copy actions. |
-| `/join-our-team` | New staff registration flow | Replaces Jotform! Full application form (name, contact, postcode, areas, services, experience, availability, UK right-to-work, DBS status, own transport/supplies, photo upload preview compressed client-side). Submits as `pending` into `/admin → Staff Apps`; approving publishes live to `/professionals`. |
-| `/admin` | New Owner Admin CMS (`noindex`) | Login UI (**stub auth — demo only, show/hide password toggle, no server security**) + mobile-responsive sidebar CMS with search, filters, validation & empty states: **Overview**, **Analytics** (live bookings/enquiries/content charts + honest empty-state GA4 slot — no fake visitor numbers), **Bookings** (date/time, cleaner assignment, status, notes), **Enquiries** (Contact vs Quote Requests, status, reply notes), **Staff Apps** (approve/reject + review note), **Cleaners** (CRUD + search/area/status filter), **Pages & Site** (Home text & hero/team image pickers, About, Contact & Quote copy, Global Site), **Services & Prices** (search, image picker, featured flag, custom-quote toggle), **Areas** (9 counties & towns, intro/nearby/SEO metadata), **Blog & Media** (search/filter, featured image picker, SEO fields, **GrandRanker 33-article draft-stub migration tool**), **Reviews & FAQs** (aggregate rating stats, area/service tags, search/rating filter), **SEO & AI** (meta titles/descriptions/keywords + SERP preview, JSON-LD schema viewer, sitemap.xml preview/download, `llms.txt` editor/download, GA4 ID, robots.txt draft), and **Settings & API** (JSON Export/Import & Reset). |
+| `/join-our-team` | New staff registration flow | Replaces Jotform! Full application form (name, contact, postcode, areas, services, experience, availability, UK right-to-work, DBS status, own transport/supplies, photo upload preview compressed in the browser). Submits as `pending` into `/admin → Staff Apps`; approving publishes live to `/professionals`. |
+| `/admin` | Owner admin (`noindex`) | Dashboard, analytics, bookings, enquiries, staff applications, cleaners, website editor, services and prices, areas, blog and media, reviews and FAQs, SEO, settings. |
 | `/llms.txt` | New AI visibility file | Editable under `/admin` → SEO & AI. Accurate machine-readable summary of business details, 9 services, published starting rates, 9 counties, 9 towns, 4.5★/156 reviews, awards, and core routes. |
 | `/services/regular-cleaning` | New service detail page | Verbatim copy, `£25/hr`, `Service` + `FAQPage` + `BreadcrumbList` JSON-LD |
 | `/services/deep-cleaning` | New service detail page | Verbatim copy, `£30/hr` |
@@ -135,12 +149,12 @@ npm run start       # Serve production build locally
 
 To remain strictly faithful to the brief (*"List any content you could not access"* and *"Do not invent prices, reviews or services"*):
 
-1. **Embedded Jobber Work-Request Form:** `https://clienthub.getjobber.com/client_hubs/7b9f8bb4-a171-4a8f-837a-636ca445deb2/public/work_request/embedded_work_request_form?form_id=163077` returned **HTTP 403 Forbidden** during automated audit. It is replaced with a native, accessible Quote & Booking UI using stubbed handlers.
+1. **Embedded Jobber Work-Request Form:** `https://clienthub.getjobber.com/client_hubs/7b9f8bb4-a171-4a8f-837a-636ca445deb2/public/work_request/embedded_work_request_form?form_id=163077` returned **HTTP 403 Forbidden** during automated audit. It is replaced with a native, accessible Quote & Booking UI that saves to the site itself.
 2. **Remaining 147 Google Reviews:** The live site states **156 Google reviews** (150 five-star ratings, 4.5★ average), but only **9 individual reviews** are embedded inside the live website bundle. All 9 are mirrored verbatim; the remaining 147 live on Google Maps and were not invented.
 3. **Full Bodies of Companion Subdomain Articles (`blog.propertiesmaidclean.co.uk`):** 33 separate SEO articles are hosted on the companion subdomain `https://blog.propertiesmaidclean.co.uk` (powered by an external blog host). All 33 titles/URLs are indexed and linked from `/blog` so nothing is lost, but their full external article bodies were not copied into this repository.
 4. **Published Prices for Post-Construction & Window Cleaning:** Neither service has a published fixed starting price on the live website; both are marked as **Custom quote** with no invented figures.
 5. **Hero Background Video (`pages/home/hero-2`):** The live homepage references a Getty video slot (`https://blobby.wsimg.com/getty/videos/2225757392`). To maximise Core Web Vitals (LCP/payload) and avoid external streaming failure, this build uses the site's high-resolution local hero photograph (`home-hero.jpg`) via `next/image` with `priority`.
-6. **Live Contact Backend Endpoint (`/api/contact/contact-us`):** Present only in the live site's server; stubbed cleanly in `src/lib/form-handlers.ts`.
+6. **Live Contact Backend Endpoint (`/api/contact/contact-us`):** Present only in the live site's server; replaced by `src/app/actions/public.ts`.
 7. **Live-Site Internal Content Discrepancies (Noted, Not Invented):**
    - `/about`, `/lp/professional-cleaning-services`, and the draft blog post still mention `4.4★` (or `157` reviews), whereas the homepage, `/reviews`, `/contact`, county pages, and JSON-LD schema state **`4.5★` / `156` reviews**. Standardised to `4.5★` / `156` per requirements.
    - `/contact` lists office hours as `Mon–Fri: 9am – 5pm / Sat–Sun: By appointment`, whereas Home, Quote, counties, and JSON-LD list `Mon–Sun: 8am – 8pm`. Both are shown clearly on `/contact`.
@@ -148,20 +162,13 @@ To remain strictly faithful to the brief (*"List any content you could not acces
 
 ---
 
-## Wiring Real Backend / Auth / Storage / Email Later
+## Where the backend lives
 
-See [`BACKEND_PLAN.md`](BACKEND_PLAN.md) for the full plan. Public pages read their content through `getPublicContent()` in [`src/lib/content/repository.ts`](src/lib/content/repository.ts), which is the one place a database plugs in. Until then, admin edits are saved in the editing browser only and are not seen by other visitors.
+- [`src/lib/server/`](src/lib/server/): database, sign-in, content, customer records, visitor counting
+- [`src/app/actions/`](src/app/actions/): what the admin and the public forms may ask the server to do
+- [`src/lib/demo/`](src/lib/demo/): preview mode and its sample data
 
-All frontend-only persistence and integration boundaries are isolated cleanly in:
-- [`src/lib/api-stubs.ts`](src/lib/api-stubs.ts) — `signInAdminStub`, `signOutAdminStub`, `submitBookingStub`, `submitEnquiryStub`, `submitStaffApplicationStub`, `saveCmsSnapshotStub`, `fetchAnalyticsOverviewStub`, `readImagePreviewCompressed`, `downloadCmsJson`, `downloadTextFile`
-- [`src/components/CmsProvider.tsx`](src/components/CmsProvider.tsx) — `localStorage` + cross-tab `storage` sync store (swap for Postgres / Supabase / Sanity / Payload CMS + Next.js `revalidatePath()`)
-- [`src/lib/form-handlers.ts`](src/lib/form-handlers.ts) — `submitQuoteRequest`, `submitContactMessage`
-
-Replace those functions with:
-1. **Auth:** Auth.js (NextAuth), Clerk, or Supabase Auth (HttpOnly cookies + server-side RBAC for `/admin`)
-2. **Database:** Supabase Postgres / Neon + Drizzle or Prisma (tables for `bookings`, `enquiries`, `staff_applications`, `cleaners`, `services`, `areas`, `blog_posts`, `reviews`, `faqs`)
-3. **File Storage:** Cloudflare R2 / AWS S3 / Cloudinary (signed uploads; keep DBS/ID docs private)
-4. **Notifications & Payments:** Resend / Postmark email alerts, WhatsApp Business API, Jobber sync, and Stripe Checkout
+Not built yet: email alerts for new requests, two-step sign-in, spam checks beyond rate limits, payments and Jobber sync. See [`BACKEND_PLAN.md`](BACKEND_PLAN.md).
 
 ---
 
@@ -172,7 +179,6 @@ src/
   app/
     layout.tsx, globals.css, not-found.tsx, sitemap.ts, favicon.ico
     robots.txt/route.ts, llms.txt/route.ts
-    preview/[kind]/[slug]/           # Preview of items created in admin
     page.tsx                          # Home
     services/page.tsx, [slug]/page.tsx # All 9 services + detail pages
     pricing/page.tsx                  # Compiled published rates
@@ -184,11 +190,10 @@ src/
     privacy/page.tsx, terms/page.tsx  # Legal (noindex, follow)
     lp/professional-cleaning-services/page.tsx
     lp/january-clean-start/page.tsx
-    cleaning-<county>/page.tsx        # 9 mirrored counties
-    cleaning-<town>/page.tsx          # 9 new town / London area pages
+    area/[slug]/page.tsx              # Every /cleaning-<area> page
   components/                         # Modular accessible UI components
   data/                               # Single-source-of-truth content modules
-  lib/                                # SEO/JSON-LD builders & stubbed form handlers
+  lib/                                # SEO/JSON-LD builders, server code and preview mode
     content/                          # Content layer read by public pages
 public/
   images/                             # Local verified assets & award badges
