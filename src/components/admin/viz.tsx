@@ -13,17 +13,26 @@ const DAY_MS = 86_400_000;
 export const shortDate = (date: number | Date) =>
   new Date(date).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 
-/** Rolling seven-day periods ending now, oldest first. */
+/** The calendar day of a moment, as a day number. */
+const dayNumber = (date: number | string) => {
+  const d = new Date(date);
+  return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY_MS;
+};
+
+/** Seven-day periods of whole calendar days, ending today, oldest first. */
 export function lastWeeks(count: number, now: number) {
+  const today = new Date(now);
+  const daysAgo = (n: number) => shortDate(new Date(today.getFullYear(), today.getMonth(), today.getDate() - n));
   return Array.from({ length: count }, (_, i) => {
     const back = count - 1 - i;
-    const start = now - (back + 1) * 7 * DAY_MS + DAY_MS;
-    return { back, label: shortDate(start), title: `${shortDate(start)} to ${shortDate(now - back * 7 * DAY_MS)}` };
+    const label = daysAgo(back * 7 + 6);
+    return { back, label, title: `${label} to ${daysAgo(back * 7)}` };
   });
 }
 
-/** Whole weeks between a record and now: 0 is the latest seven days. */
-export const weeksAgo = (iso: string, now: number) => Math.floor((now - new Date(iso).getTime()) / (7 * DAY_MS));
+/** Which of those periods a record falls in: 0 is the latest, including anything that arrived since `now` was read. */
+export const weeksAgo = (iso: string, now: number) =>
+  Math.max(0, Math.floor((dayNumber(now) - dayNumber(iso)) / 7));
 
 /** Round gridline values, in whole numbers. */
 function scale(max: number) {
@@ -121,8 +130,9 @@ function Plot({
         ))}
         {children(top, active)}
         <div aria-live="polite">
+          {/* Beside the point, on whichever side has room, so the mark stays visible. */}
           {active !== null && (
-            <div className="viz-tip" style={{ left: `${centre(active)}%`, transform: `translateX(-${centre(active)}%)` }}>
+            <div className="viz-tip" data-side={centre(active) > 50 ? "left" : "right"} style={{ left: `${centre(active)}%` }}>
               <p>{points[active].title}</p>
               {readout(active).map((row) => (
                 <p key={row.name}>
@@ -177,7 +187,7 @@ export function ColumnChart({
         <div className="viz-cols">
           {points.map((p, i) => (
             <div key={p.key} className="viz-col" data-active={active === i || undefined}>
-              {i === points.length - 1 && totals[i] > 0 && <b>{totals[i]}</b>}
+              {i === points.length - 1 && totals[i] > 0 && <b style={{ bottom: `${(totals[i] / top) * 100}%` }}>{totals[i]}</b>}
               <div className="viz-stack" style={{ height: `${(totals[i] / top) * 100}%` }}>
                 {p.values.map(
                   (value, n) => value > 0 && <i key={series[n].name} style={{ flexGrow: value, background: series[n].color }} />
