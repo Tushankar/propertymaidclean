@@ -1,0 +1,55 @@
+/* Applies only to the page preview inside the website editor (html[data-cms]). */
+html[data-cms] [data-cms-hide] {
+  display: none !important;
+}
+
+html[data-cms="edit"] {
+  scroll-padding-top: 110px;
+}
+
+html[data-cms="edit"] [data-cms-section]:hover {
+  outline: 2px dashed rgba(192, 31, 111, 0.55);
+  outline-offset: -2px;
+}
+
+html[data-cms="edit"] [data-cms-section][data-cms-selected] {
+  outline: 2px solid #c01f6f;
+  outline-offset: -2px;
+}
+
+html[data-cms="edit"] [data-cms-hidden] {
+  opacity: 0.35;
+  filter: grayscale(1);
+}
+
+html[data-cms="edit"] [data-cms-field] {
+  min-width: 1ch;
+  border-radius: 3px;
+  outline: 1px dashed transparent;
+  outline-offset: 3px;
+  cursor: text;
+}
+
+html[data-cms="edit"] [data-cms-field]:hover {
+  outline-color: currentColor;
+}
+
+html[data-cms="edit"] [data-cms-field]:focus {
+  outline: 2px solid #f472b6;
+}
+
+html[data-cms="edit"] [data-cms-field]:empty::before {
+  content: attr(data-placeholder);
+  opacity: 0.5;
+}
+
+/* Nothing moves while it is being edited. */
+html[data-cms="edit"] *,
+html[data-cms="edit"] *::before,
+html[data-cms="edit"] *::after {
+  animation: none !important;
+}
+
+html[data-cms="edit"] .motion-page :is(.lift, a.rounded-full, button.rounded-full):hover {
+  translate: none !important;
+}

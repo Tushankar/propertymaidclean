@@ -1,0 +1,7 @@
+import type { MetadataRoute } from "next";
+import { getPublicContent } from "@/lib/content/repository";
+import { buildSitemap } from "@/lib/content/sitemap";
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  return buildSitemap(await getPublicContent());
+}
